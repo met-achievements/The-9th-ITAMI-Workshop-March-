@@ -2,9 +2,11 @@
 
 店頭のタブレットで描いた絵が、自分の番号のカードに立体で現れるワークショップです。GitHub Actions のホスト型CPUで TripoSR を動かし、GitHub Pages で作品を公開します。
 
-[お絵かき画面](https://bpm82.github.io/oekaki-webar/) ・ [100番の見本のアヒル](https://bpm82.github.io/oekaki-webar/v/?id=100&view=3d) ・ [番号付きカードの印刷](https://bpm82.github.io/oekaki-webar/cards/)
+[お絵かき画面](https://met-achievements.github.io/The-9th-ITAMI-Workshop-March-/oekaki-webar/) ・ [100番の見本のアヒル](https://met-achievements.github.io/The-9th-ITAMI-Workshop-March-/oekaki-webar/v/?id=100&view=3d) ・ [番号付きカードの印刷](https://met-achievements.github.io/The-9th-ITAMI-Workshop-March-/oekaki-webar/cards/)
 
-作品を管理するときは [番号別の assets フォルダ](https://github.com/bpm82/oekaki-webar/tree/main/assets) を開きます。01〜100番のフォルダがあり、たとえば [01番](https://github.com/bpm82/oekaki-webar/tree/main/assets/01) のファイルは次のようにまとまっています。
+第9回マルシェでは [bpm82 が制作した工房](https://github.com/bpm82/oekaki-webar)から、元絵と立体作品（01・02・03・99・100番）を引き継ぎました。新しい絵・カード予約・得点は、この組織リポジトリの `oekaki-webar/` に記録されます。
+
+作品を管理するときは [番号別の assets フォルダ](assets) を開きます。01〜100番のフォルダがあり、たとえば [01番](assets/01) のファイルは次のようにまとまっています。
 
 | ファイル | 用途 |
 | --- | --- |
@@ -37,26 +39,26 @@ GitHub ActionsがモデルのUVを展開し、頂点カラーを1024×1024のベ
 
 店頭でテンプレートを使って描くと、最初に落とす丸いオーナメントに自分で描いた色や模様が入ります。同じ種類の飾りにもその絵が出ます。
 
-カードは01〜100番で、QRは各番号に1つです。99番は店頭画面で描いたリンゴ、100番はフォルダに直接入れたアヒルの見本です。すでに印刷したカードもそのまま使えます。従来のカードURL（`v/?id=01` など）はWebARを開き、カメラを使わず作品を見るリンクには `&view=3d` を付けます。
+カードは01〜100番で、QRは各番号に1つです。99番は店頭画面で描いたリンゴ、100番はフォルダに直接入れたアヒルの見本です。組織版で受付する日は、このページの「番号付きカードの印刷」から用意すると、QRが組織版の作品を開きます。個人版のカードをスマホのカメラで直接読むと個人版が開きます。組織版のARを開いてから旧カードを映すと、同じ番号の組織版の作品を表示できます。カードURL（`v/?id=01` など）はWebARを開き、カメラを使わず作品を見るリンクには `&view=3d` を付けます。
 
 予約は1時間で、描画を続けると残り30分を切った時点で延長します。途中でやめるときは「端末設定 → 接続を解除して番号を返す」ですぐに返せます。タブを閉じた場合は最後に予約した期限が来ると空きに戻ります。期限後にほかの端末が確保したカードに送信しようとすると、絵を残したまま別の番号を選び直せます。
 
 ## 店頭端末の準備
 
-1. スタッフが `bpm82` でGitHubにサインインし、[Fine-grained personal access token の作成画面](https://github.com/settings/personal-access-tokens/new?name=oekaki-workshop&target_name=bpm82&contents=write)を開きます。
-2. 有効期限をイベントに合わせ、「Only select repositories」で `oekaki-webar` を選びます。「Repository permissions」で **Contents** を **Read and write** にして発行します。
-3. 店頭の[お絵かき画面](https://bpm82.github.io/oekaki-webar/)を開き、「端末設定」にトークンを入力して「設定を保存」を押します。トークンは同じブラウザに保存されます。次のお客さんのときは、完成した作品の右上にある四角い受付メニューから「新規受付」を押すと、空のお絵かき画面に戻ります。端末の利用を終えるときは「端末設定 → 接続を解除して番号を返す」で、保存したトークンを削除できます。
+1. スタッフが組織リポジトリに書き込める自分のGitHubアカウントでサインインし、[店頭用トークンの作成画面](https://github.com/settings/personal-access-tokens/new?name=itami-9-oekaki&target_name=met-achievements&contents=write)を開きます。**Resource owner** が `met-achievements` であることを確認します。
+2. 有効期限をイベントに合わせ、**Only select repositories** で `The-9th-ITAMI-Workshop-March-` のみを選びます。**Contents** を **Read and write** にして発行します。組織の承認が求められた場合は、承認後に使えます。
+3. 店頭の[組織版お絵かき画面](https://met-achievements.github.io/The-9th-ITAMI-Workshop-March-/oekaki-webar/)を開き、「端末設定」にトークンを入力して「設定を保存」を押します。トークンは同じブラウザに保存されます。次のお客さんのときは、完成した作品の右上にある四角い受付メニューから「新規受付」を押すと、空のお絵かき画面に戻ります。端末の利用を終えるときは「端末設定 → 接続を解除して番号を返す」で、保存したトークンを削除できます。
 
 トークンを入れるのはスタッフが管理する端末だけです。作品を見る人はGitHubへのログイン不要です。入力のPNGと生成したGLBは公開されます。作品に氏名などを入れない運用にしてください。
 
 ## フォルダにPNGを置く方法
 
-たとえば02番を作るには、[assets/02](https://github.com/bpm82/oekaki-webar/tree/main/assets/02) に `drawing.png` をアップロードします。店頭のお絵かき画面もこの形式で送信します。管理者が同じフォルダの `drawing.png` を差し替えると、その番号を再変換します。旧形式の `drawings/02.png` に届いた絵も、02番に元絵がなければ自動で移します。
+たとえば04番を作るには、[assets/04](assets/04) に `drawing.png` をアップロードします。店頭のお絵かき画面もこの形式で送信します。管理者が同じフォルダの `drawing.png` を差し替えると、その番号を再変換します。旧形式の `oekaki-webar/drawings/04.png` に届いた絵も、04番に元絵がなければ自動で移します。
 
 ## 変換と公開
 
-- [Drawings to 3D](https://github.com/bpm82/oekaki-webar/actions/workflows/convert.yml) は `main` のPNGを確認し、内容が新しくなった番号だけを `ubuntu-24.04` で処理します。入力画像のSHA-256と処理結果を記録し、色付きメッシュを元絵と同じフォルダに自動コミットします。01番の出力は `assets/01/01.glb` です。旧 `models` ブランチには移行前の履歴があります。
-- [Publish workshop](https://github.com/bpm82/oekaki-webar/actions/workflows/pages.yml) は受付時と変換終了時にPagesを更新します。絵とモデルの入力ハッシュが一致したものを公開し、差し替え中は「生成中」と表示します。印刷カードとマーカーは各番号の `marker.svg` と `pattern.patt` を使います。
+- [Drawings to 3D](https://github.com/met-achievements/The-9th-ITAMI-Workshop-March-/actions/workflows/convert.yml) は `main` の工房フォルダのPNGを確認し、内容が新しくなった番号だけを `ubuntu-24.04` で処理します。入力画像のSHA-256と処理結果を記録し、色付きメッシュを元絵と同じフォルダに自動コミットします。01番の出力は `oekaki-webar/assets/01/01.glb` です。
+- [Publish workshop](https://github.com/met-achievements/The-9th-ITAMI-Workshop-March-/actions/workflows/pages.yml) は受付時と変換終了時に、おえかき立体工房とクリスマス・スノードームをまとめてPagesに公開します。絵とモデルの入力ハッシュが一致したものを公開し、差し替え中は「生成中」と表示します。印刷カードとマーカーは各番号の `marker.svg` と `pattern.patt` を使います。
 - 変換できなかった番号は作品ページに表示します。絵を差し替えるか、**Actions → Drawings to 3D → Run workflow** で同じ絵を再試行できます。背景から区別しやすい、色を塗った一つの被写体が向いています。一枚の絵に写っていない裏側はTripoSRが推定します。
 
 以下の2件は、テクスチャ焼き込みを追加する前の実測です。100番の初回実行では、依存関係の準備を含む変換ジョブに2分46秒かかり、14,960面・300,744バイトのGLBができました。[初回の実行ログ](https://github.com/bpm82/oekaki-webar/actions/runs/45619215609)

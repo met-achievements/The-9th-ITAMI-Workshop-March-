@@ -26,7 +26,8 @@ test('event rounds survive concurrent stations, a lost reply and leaving the gam
   const response = (data, status = 200) => new Response(JSON.stringify(data), { status });
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     assert.equal(options.headers.Authorization, 'Bearer fixture');
-    assert.equal(new URL(url).pathname, '/repos/bpm82/oekaki-webar/contents/rankings/itami-christmas-2026.json');
+    assert.equal(new URL(url).pathname,
+      '/repos/met-achievements/The-9th-ITAMI-Workshop-March-/contents/oekaki-webar/rankings/itami-christmas-2026.json');
     if (offline) throw new TypeError('offline');
     if (options.method === 'GET') {
       return response({ sha: String(revision), content: Buffer.from(JSON.stringify(history)).toString('base64') });

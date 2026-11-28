@@ -1,6 +1,6 @@
-import { api, storedToken } from './upload.js?v=5';
+import { api, storedToken, workshopFolder } from './upload.js?v=5';
 
-const path = '/contents/rankings/itami-christmas-2026.json';
+const path = '/contents/' + workshopFolder + 'rankings/itami-christmas-2026.json';
 const pendingPrefix = 'oekaki-webar:itami-christmas-2026:round:';
 const inMemory = new Map();
 let syncing;

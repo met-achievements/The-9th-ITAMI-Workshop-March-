@@ -1,0 +1,82 @@
+name: Publish workshop
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'oekaki-webar/reservations/**'
+      - 'oekaki-webar/rankings/**'
+  pull_request:
+    branches: [main]
+  workflow_run:
+    workflows: ['Drawings to 3D']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: read
+
+concurrency:
+  group: publish-workshop-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.sha || 'main' }}
+          persist-credentials: false
+      - uses: actions/configure-pages@v5
+      - name: Build the existing Marché pages
+        uses: actions/jekyll-build-pages@v1
+        with:
+          source: ./
+          destination: ./_site
+      - name: Assemble the event site
+        run: |
+          mkdir -p public
+          cp -R _site/. public/
+      - name: Check the workshop and snow globe
+        run: node --test oekaki-webar/tests/*.mjs christmas-snow-globe/tests/*.mjs
+      - name: Publish the numbered asset folders
+        working-directory: oekaki-webar
+        run: python3 scripts/build_site.py ../public/oekaki-webar
+      - name: Bundle the AR viewer libraries on the same site
+        working-directory: public/oekaki-webar
+        run: |
+          mkdir -p vendor
+          curl -fsSL --retry 3 'https://aframe.io/releases/1.4.0/aframe.min.js' -o vendor/aframe.js
+          zxing='https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.0'
+          curl -fsSL --retry 3 "$zxing/dist/iife/reader/index.js" -o vendor/zxing-reader.js
+          curl -fsSL --retry 3 "$zxing/dist/reader/zxing_reader.wasm" -o vendor/zxing_reader.wasm
+          curl -fsSL --retry 3 "$zxing/LICENSE" -o vendor/LICENSE-zxing-wasm.txt
+          curl -fsSL --retry 3 'https://www.apache.org/licenses/LICENSE-2.0.txt' -o vendor/LICENSE-zxing-cpp.txt
+          curl -fsSL --retry 3 'https://ajax.googleapis.com/ajax/libs/model-viewer/3.4.0/model-viewer.min.js' -o vendor/model-viewer.js
+      - name: Check the published entry points
+        run: |
+          test -s public/index.html
+          cmp christmas-snow-globe/index.html public/christmas-snow-globe/index.html
+          test -s public/oekaki-webar/index.html
+          test -s public/oekaki-webar/cards/index.html
+          test -s public/oekaki-webar/v/ar.html
+          test -s public/oekaki-webar/christmas-game/index.html
+          test -s public/oekaki-webar/catalog.json
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: public
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    needs: build
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: publish

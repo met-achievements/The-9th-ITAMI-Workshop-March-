@@ -16,14 +16,20 @@ test('two stations reserve, switch, expire, and submit cards against competing c
   let loseReply = false;
   const blobs = new Map();
   const trees = new Map([
-    ['root', { 'assets/01/drawing.png': 'original', 'drawings/04.png': 'legacy' }],
+    ['root', {
+      'oekaki-webar/assets/01/drawing.png': 'original',
+      'oekaki-webar/drawings/04.png': 'legacy',
+      'assets/02/drawing.png': 'unrelated',
+    }],
   ]);
   const commits = new Map([[head, { tree: 'root' }]]);
   const hash = (value) => createHash('sha1').update(value).digest('hex');
   const response = (data, status = 200) => new Response(JSON.stringify(data), { status });
   t.mock.method(Date, 'now', () => now);
   t.mock.method(globalThis, 'fetch', async (url, init) => {
-    const path = new URL(url).pathname.split('/oekaki-webar')[1];
+    const repository = 'https://api.github.com/repos/met-achievements/The-9th-ITAMI-Workshop-March-';
+    assert.ok(url.startsWith(repository + '/'));
+    const path = url.slice(repository.length).split('?')[0];
     const body = init.body && JSON.parse(init.body);
     if (path === '/branches/main')
       return response({ commit: { sha: head, commit: { tree: { sha: commits.get(head).tree } } } });
@@ -44,6 +50,7 @@ test('two stations reserve, switch, expire, and submit cards against competing c
     if (path === '/git/trees') {
       const files = { ...trees.get(body.base_tree) };
       for (const file of body.tree) {
+        assert.match(file.path, /^oekaki-webar\/(?:reservations\/cards\.json|assets\/\d+\/drawing\.png)$/);
         if (file.content) blobs.set(hash(file.content), btoa(file.content));
         files[file.path] = file.sha || hash(file.content);
       }

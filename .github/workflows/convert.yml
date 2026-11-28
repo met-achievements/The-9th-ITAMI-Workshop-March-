@@ -2,7 +2,14 @@ name: Drawings to 3D
 on:
   push:
     branches: [main]
-    paths: ['assets/*/drawing.png', 'assets/*/*.glb', 'assets/*/status.json', 'drawings/**', 'scripts/convert.py', 'scripts/slots.py', 'scripts/bake_colors.py', 'scripts/texture.py', 'scripts/check_baked_color.py', 'scripts/requirements-cpu.txt', '.github/workflows/convert.yml']
+    paths:
+      - 'oekaki-webar/assets/*/drawing.png'
+      - 'oekaki-webar/assets/*/*.glb'
+      - 'oekaki-webar/assets/*/status.json'
+      - 'oekaki-webar/drawings/**'
+      - 'oekaki-webar/scripts/*.py'
+      - 'oekaki-webar/scripts/requirements-cpu.txt'
+      - '.github/workflows/convert.yml'
   workflow_dispatch:
 
 permissions:
@@ -17,12 +24,15 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 150
+    defaults:
+      run:
+        working-directory: oekaki-webar
     env:
       WEIGHTS_REF: 5b521936b01fbe1890f6f9baed0254ab6351c04a
       HF_HUB_DISABLE_XET: '1'
       OMP_NUM_THREADS: '4'
       MKL_NUM_THREADS: '4'
-      PYTHONPATH: ${{ github.workspace }}/.engine
+      PYTHONPATH: ${{ github.workspace }}/oekaki-webar/.engine
       RETRY: ${{ github.event_name == 'workflow_dispatch' && '--retry' || '' }}
     steps:
       - uses: actions/checkout@v6
@@ -67,15 +77,15 @@ jobs:
         with:
           repository: VAST-AI-Research/TripoSR
           ref: 107cefdc244c39106fa830359024f6a2f1c78871
-          path: .engine
+          path: oekaki-webar/.engine
           persist-credentials: false
       - name: Restore CPU environment
         if: steps.scan.outputs.pending == 'true'
         id: packages
         uses: actions/cache@v4
         with:
-          path: .venv
-          key: cpu-ubuntu24-v1-${{ steps.python.outputs.python-version }}-${{ hashFiles('scripts/requirements-cpu.txt', '.github/workflows/convert.yml') }}
+          path: oekaki-webar/.venv
+          key: cpu-ubuntu24-v1-${{ steps.python.outputs.python-version }}-${{ hashFiles('oekaki-webar/scripts/requirements-cpu.txt', '.github/workflows/convert.yml') }}
       - name: Restore model weights
         if: steps.scan.outputs.pending == 'true'
         uses: actions/cache@v4

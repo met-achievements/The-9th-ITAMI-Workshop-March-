@@ -1,5 +1,6 @@
-const repository = 'https://api.github.com/repos/bpm82/oekaki-webar';
-const registry = 'reservations/cards.json';
+const repository = 'https://api.github.com/repos/met-achievements/The-9th-ITAMI-Workshop-March-';
+export const workshopFolder = 'oekaki-webar/';
+const registry = workshopFolder + 'reservations/cards.json';
 const hour = 60 * 60 * 1000;
 export const renewBefore = hour / 2;
 export const slotIds = Array.from({ length: 100 }, (_, i) => String(i + 1).padStart(2, '0'));
@@ -63,7 +64,8 @@ export async function cardInventory(key) {
   const files = new Map(tree.map(({ path, sha }) => [path, sha]));
   const used = new Map();
   for (const id of slotIds) {
-    const sha = files.get('assets/' + id + '/drawing.png') || files.get('drawings/' + id + '.png');
+    const sha = files.get(workshopFolder + 'assets/' + id + '/drawing.png') ||
+      files.get(workshopFolder + 'drawings/' + id + '.png');
     if (sha) used.set(id, sha);
   }
   let cards = {};
@@ -191,7 +193,7 @@ export async function submitDrawing(key, upload, owner, slot) {
     return {
       message: 'Receive drawing ' + slot,
       files: [
-        { path: 'assets/' + slot + '/drawing.png', mode: '100644', type: 'blob', sha: upload.sha },
+        { path: workshopFolder + 'assets/' + slot + '/drawing.png', mode: '100644', type: 'blob', sha: upload.sha },
       ],
       result: slot,
     };
