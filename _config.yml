@@ -1,0 +1,3 @@
+# The Pages workflow builds the drawing workshop and its numbered models separately.
+exclude:
+  - oekaki-webar

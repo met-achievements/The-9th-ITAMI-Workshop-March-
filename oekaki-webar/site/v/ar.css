@@ -1,0 +1,40 @@
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font:
+    100%/1.5 'Yu Gothic',
+    Meiryo,
+    sans-serif;
+}
+#camera,
+#charms {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#camera {
+  object-fit: cover;
+  background: #142520;
+}
+.overlay {
+  position: fixed;
+  z-index: 20;
+  top: max(12px, env(safe-area-inset-top));
+  left: 12px;
+  right: 12px;
+  pointer-events: none;
+}
+.overlay p {
+  width: fit-content;
+  max-width: 30rem;
+  margin: 0;
+  padding: 0.55rem 0.8rem;
+  border-radius: 10px;
+  background: #12352eed;
+  color: white;
+  font-size: 0.9rem;
+}
