@@ -129,6 +129,8 @@ function drawWelcomeArt(ctx) {
 }
 
 function drawTutorial() {
+  document.getElementById("rule-merge").setAttribute("aria-label", `星のチャーム二つで${pieces[1].name}になります。`);
+  document.getElementById("rule-growth").setAttribute("aria-label", "小さい順に" + pieces.map((piece) => piece.name).join("、") + "。");
   for (const [id, draw] of [
     ["welcome-art", drawWelcomeArt], ["rule-drop", drawDropRule], ["rule-merge", drawMergeRule],
     ["rule-growth", drawGrowthRule], ["rule-overflow", drawOverflowRule],

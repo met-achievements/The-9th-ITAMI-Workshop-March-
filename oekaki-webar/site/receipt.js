@@ -13,27 +13,13 @@ export function saveReceipt(card, templateName, canvas) {
   try {
     sessionStorage.removeItem(drawingKey);
     sessionStorage.setItem(receiptKey, card);
-    if (templateName && canvas) {
+    if (canvas) {
       const preview = document.createElement('canvas');
-      preview.width = preview.height = 160;
-      const context = preview.getContext('2d');
-      context.drawImage(canvas, 0, 0, 160, 160);
-      // Trim the transparent margins so the child's marks are legible on a small ornament.
-      const pixels = context.getImageData(0, 0, 160, 160).data;
-      let left = 160, top = 160, right = -1, bottom = -1;
-      for (let y = 0; y < 160; y++) {
-        for (let x = 0; x < 160; x++) {
-          if (!pixels[(y * 160 + x) * 4 + 3]) continue;
-          left = Math.min(left, x); right = Math.max(right, x);
-          top = Math.min(top, y); bottom = Math.max(bottom, y);
-        }
-      }
-      if (right < left) return;
-      const cropped = document.createElement('canvas');
-      cropped.width = right - left + 1;
-      cropped.height = bottom - top + 1;
-      cropped.getContext('2d').drawImage(preview, -left, -top);
-      sessionStorage.setItem(drawingKey, JSON.stringify({ card, name: templateName, image: cropped.toDataURL() }));
+      const scale = Math.min(1, 256 / Math.max(canvas.width, canvas.height));
+      preview.width = Math.max(1, Math.round(canvas.width * scale));
+      preview.height = Math.max(1, Math.round(canvas.height * scale));
+      preview.getContext('2d').drawImage(canvas, 0, 0, preview.width, preview.height);
+      sessionStorage.setItem(drawingKey, JSON.stringify({ card, name: templateName, image: preview.toDataURL() }));
     }
   } catch {
     // The current page can still show the receipt when storage is blocked.

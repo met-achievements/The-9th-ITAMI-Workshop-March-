@@ -11,7 +11,7 @@ import {
   saveStaffToken,
 } from './upload.js?v=5';
 import { drawTemplate, drawingTemplates } from './drawing-templates.js';
-import { readReceipt, saveReceipt } from './receipt.js?v=3';
+import { readReceipt, saveReceipt } from './receipt.js?v=4';
 import { retryPendingRounds } from './event-ranking.js';
 
 const $ = (id) => document.getElementById(id);

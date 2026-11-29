@@ -1,5 +1,5 @@
 import { slot, currentWork, asset } from './slot.js';
-import { clearReceipt, readGameDrawing, readReceipt } from '../receipt.js?v=3';
+import { clearReceipt, readGameDrawing, readReceipt } from '../receipt.js?v=4';
 import { personalBests, queueRound, retryPendingRounds, syncEventRounds } from '../event-ranking.js';
 import { storedToken } from '../upload.js?v=5';
 const $ = (id) => document.getElementById(id);
@@ -12,11 +12,18 @@ const receptionMenu = $('reception-menu');
 const query = new URLSearchParams(location.search);
 const fromReceipt = query.get('play') === '1';
 const eventStation = slot && (Boolean(storedToken()) || readReceipt() === slot);
+let gameDrawing = slot ? readGameDrawing(slot) : null;
 let openOnce = fromReceipt;
 let generationState = 'pending';
 let activeModel = null;
 let timer;
 let checking = false;
+
+function sendGameDrawing() {
+  if (gameDialog.open && gameDrawing) {
+    gameFrame.contentWindow?.postMessage({ type: 'oekaki-wait-game:drawing', drawing: gameDrawing }, location.origin);
+  }
+}
 
 function sendGameState() {
   if (gameDialog.open) {
@@ -30,8 +37,9 @@ function sendGameState() {
 function openWaitingGame() {
   if (gameButton.hidden || gameDialog.open) return;
   if (!gameFrame.hasAttribute('src'))
-    gameFrame.src = '../christmas-game/?embedded=1' + (eventStation ? '&id=' + slot : '');
+    gameFrame.src = '../christmas-game/?embedded=1&id=' + slot + (eventStation ? '' : '&practice=1');
   gameDialog.showModal();
+  sendGameDrawing();
   sendGameState();
 }
 
@@ -89,8 +97,7 @@ async function refreshGameRanking() {
 window.addEventListener('message', (event) => {
   if (event.origin !== location.origin || event.source !== gameFrame.contentWindow) return;
   if (event.data?.type === 'oekaki-wait-game:connected') {
-    const drawing = readGameDrawing(slot);
-    if (drawing) event.source.postMessage({ type: 'oekaki-wait-game:drawing', drawing }, location.origin);
+    sendGameDrawing();
     sendGameState();
     refreshGameRanking();
   }
@@ -129,6 +136,10 @@ async function check() {
   checking = true;
   try {
     const work = await currentWork();
+    if (!gameDrawing?.image && work?.preview) {
+      gameDrawing = { card: slot, source: work.source };
+      sendGameDrawing();
+    }
     updateWaitingGame(work);
     updateCompletedActions();
     const modelVersion = work?.modelVersion || work?.source;
