@@ -1,4 +1,4 @@
-"use strict";
+import { makeDrawingPiece } from "./cutout.js";
 
 const WIDTH = 400;
 const HEIGHT = 500;
@@ -30,7 +30,7 @@ const walls = [
 Matter.Composite.add(engine.world, walls);
 const mergeQueue = [];
 
-const pieceBounds = pieces.map(({ parts, radius }) => {
+function boundsForPiece({ parts, radius }) {
   const points = parts.flatMap((part) => part.points);
   const scale = radius / 25;
   return {
@@ -38,7 +38,8 @@ const pieceBounds = pieces.map(({ parts, radius }) => {
     maxX: Math.max(...points.map(([x]) => x)) * scale,
     maxY: Math.max(...points.map(([, y]) => y)) * scale
   };
-});
+}
+const pieceBounds = pieces.map(boundsForPiece);
 
 
 const byId = (id) => document.getElementById(id);
@@ -61,10 +62,12 @@ const rankingScroll = byId("ranking-scroll");
 const workDialog = byId("work-dialog");
 const workCanvas = byId("work-preview");
 const format = new Intl.NumberFormat("ja-JP");
-const inWaitingViewer = typeof window !== "undefined" && window.parent !== window &&
-  new URLSearchParams(window.location.search).get("embedded") === "1";
-const cardParam = inWaitingViewer && new URLSearchParams(window.location.search).get("id");
-const eventCard = /^(?:0[1-9]|[1-9]\d|100)$/.test(cardParam) ? cardParam : null;
+const gameQuery = new URLSearchParams(window.location.search);
+const inWaitingViewer = window.parent !== window && gameQuery.get("embedded") === "1";
+const cardParam = inWaitingViewer && gameQuery.get("id");
+const drawingCard = /^(?:0[1-9]|[1-9]\d|100)$/.test(cardParam) ? cardParam : null;
+const eventCard = gameQuery.get("practice") === "1" ? null : drawingCard;
+let drawingUrl = "";
 
 let scores = eventCard ? [] : readScores();
 let loadedEventScores = false;
@@ -336,7 +339,7 @@ function startRound(now = performance.now()) {
   bodies = [];
   effects = [];
   score = 0;
-  current = eventCard ? 1 : randomPiece();
+  current = drawingCard ? 1 : randomPiece();
   next = randomPiece();
   aim = WIDTH / 2;
   cooldown = 0;
@@ -483,6 +486,47 @@ function body(level, x, y, velocity = { x: 0, y: 0 }) {
 function addPiece(piece) {
   bodies.push(piece);
   Matter.Composite.add(engine.world, piece);
+}
+
+async function useGameDrawing(drawing) {
+  if (!drawingCard || drawing?.card !== drawingCard) return;
+  let url;
+  if (drawing.image?.startsWith("data:image/png;base64,")) url = drawing.image;
+  else if (/^[a-f0-9]{64}$/.test(drawing.source)) url = `../assets/${drawingCard}/drawing.png?v=${drawing.source}`;
+  if (!url || url === drawingUrl) return;
+  drawingUrl = url;
+  const image = new Image();
+  image.src = url;
+  try {
+    await image.decode();
+  } catch {
+    if (drawingUrl === url) drawingUrl = "";
+    return;
+  }
+  if (drawingUrl !== url) return;
+  const cutout = makeDrawingPiece(image, Matter.Vertices.hull);
+  if (!cutout) return;
+  pieces[1] = { ...pieces[1], ...cutout, name: drawing.name ? "自分の" + drawing.name : "自分の作品" };
+  pieceBounds[1] = boundsForPiece(pieces[1]);
+
+  // A published drawing can arrive after play starts. Give pieces already on the board
+  // their new collision shapes without resetting their motion, score, or round.
+  bodies = bodies.map((previous) => {
+    if (previous.decoration.level !== 1) return previous;
+    const updated = body(1, 0, 0, Matter.Body.getVelocity(previous));
+    Matter.Body.setAngle(updated, previous.angle);
+    Matter.Body.setPosition(updated, previous.position);
+    Matter.Body.setAngularVelocity(updated, Matter.Body.getAngularVelocity(previous));
+    updated.decoration.danger = previous.decoration.danger;
+    Matter.Composite.remove(engine.world, previous);
+    Matter.Composite.add(engine.world, updated);
+    return updated;
+  });
+  byId("welcome-hint").textContent = "最初に落とすピースは、きみの絵を型抜きした形だよ。";
+  drawTutorial();
+  buildPieceGuide();
+  updateNextPiece();
+  drawBoard();
 }
 
 function drop() {
@@ -911,6 +955,7 @@ if (inWaitingViewer) {
       (event.data.state === "ready" || event.data.state === "failed")) {
       finishGeneration(event.data.state);
     }
+    if (event.data?.type === "oekaki-wait-game:drawing") useGameDrawing(event.data.drawing);
     if (!eventCard) return;
     if (event.data?.type === "oekaki-wait-game:closed") {
       if (mode === "playing") endRound("return");
@@ -921,21 +966,6 @@ if (inWaitingViewer) {
         byId("game-screen").hidden = true;
         byId("rules-screen").hidden = false;
       }
-    }
-    if (event.data?.type === "oekaki-wait-game:drawing") {
-      const drawing = event.data.drawing;
-      if (drawing?.card !== eventCard || !drawing.image?.startsWith("data:image/png;base64,")) return;
-      const image = new Image();
-      image.onload = () => {
-        pieces[1].artwork = image;
-        pieces[1].name = "自分の" + drawing.name + "のオーナメント";
-        byId("welcome-hint").textContent = "最初に落とす飾りには、きみが描いた" + drawing.name + "が入っているよ。";
-        drawTutorial();
-        buildPieceGuide();
-        updateNextPiece();
-        drawBoard();
-      };
-      image.src = drawing.image;
     }
     if (event.data?.type === "oekaki-wait-game:ranking") {
       loadedEventScores = true;

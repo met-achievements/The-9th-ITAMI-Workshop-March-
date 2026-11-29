@@ -111,14 +111,6 @@ function paintDetails(ctx, level) {
       star(ctx, 0, 1, 16, "#ffe59a");
       break;
     case 1:
-      if (pieces[1].artwork) {
-        const image = pieces[1].artwork;
-        const scale = Math.min(30 / image.width, 30 / image.height);
-        const width = image.width * scale, height = image.height * scale;
-        circle(ctx, 0, 3, 17.8, "#fffae6");
-        ctx.drawImage(image, -width / 2, 3 - height / 2, width, height);
-        break;
-      }
       star(ctx, 0, 3, 11, "#ffcc81");
       circle(ctx, -9, -5, 2.5, "#ffada3");
       break;
@@ -163,6 +155,12 @@ function paintPiece(ctx, level, x, y, radius, { angle = 0, origin = { x: 0, y: 0
   ctx.rotate(angle);
   ctx.translate(-origin.x, -origin.y);
   ctx.scale(radius / 25, radius / 25);
+  if (piece.artwork) {
+    const { image, width, height } = piece.artwork;
+    ctx.drawImage(image, -width / 2, -height / 2, width, height);
+    ctx.restore();
+    return;
+  }
   ctx.strokeStyle = "#25342f";
   ctx.lineWidth = 0.85;
   ctx.lineJoin = "round";
