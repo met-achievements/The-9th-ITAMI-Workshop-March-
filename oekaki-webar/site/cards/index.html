@@ -4,12 +4,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>カード印刷 | おえかき立体工房</title>
-    <link rel="stylesheet" href="../style.css?v=10" />
+    <link rel="stylesheet" href="../style.css?v=11" />
   </head>
   <body>
     <header class="bar">
       <a class="brand" href="../"
-        ><span class="brand-mark" aria-hidden="true"></span>おえかき立体工房</a
+        ><svg class="brand-logo" viewBox="28 150 2100 406" role="img" aria-label="お絵かき立体工房"><image href="../branding/workshop-logo.png" width="2172" height="724" /></svg></a
       >
     </header>
     <main class="wrap">
@@ -18,6 +18,7 @@
           <h1>作品カードを印刷</h1>
           <p>キーホルダー用のカードは縦4.5cm×横3.2cm。A4縦に最大25枚ずつ並べます。</p>
           <p>使う番号を選び、印刷設定はA4・倍率100%（実際のサイズ）・ヘッダーとフッターなしにしてください。点線に沿って切り抜けます。</p>
+          <p><a class="button" href="./qr-cards-01-100.pdf" download>100枚まとめてPDFで保存</a></p>
           <form id="controls" class="card-controls">
             <label
               >最初の番号<input
@@ -44,6 +45,6 @@
         <p id="error" class="feedback" role="status"></p>
       </section>
     </main>
-    <script type="module" src="./print.js?v=5"></script>
+    <script type="module" src="./print.js?v=6"></script>
   </body>
 </html>
