@@ -5,6 +5,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 from check_baked_color import verify_bake
+from color_space import (COLOR_ENCODING, color_encoding, correct_legacy_texture,
+                         linearize_vertex_colors, mark_corrected_color)
 
 
 def has_baked_color(path):
@@ -40,12 +42,33 @@ def bake_color_glb(raw, destination):
     with tempfile.TemporaryDirectory(dir=destination.parent) as temp:
         source = Path(temp) / "vertex.glb"
         output = Path(temp) / "baked.glb"
-        source.write_bytes(raw)
+        linear = linearize_vertex_colors(raw)
+        source.write_bytes(linear)
         subprocess.run([os.environ.get("BLENDER_BIN", "blender"), "--background", "--factory-startup",
                         "--threads", "4", "--python-exit-code", "1", "--python",
                         str(Path(__file__).with_name("bake_colors.py")), "--", str(source.resolve()),
                         str(output.resolve())], check=True)
         if not has_baked_color(output) or output.stat().st_size > 80 * 1024 * 1024:
             raise ValueError("有効なテクスチャ付きGLBを作成できませんでした。")
-        verify_bake(raw, output.read_bytes())
+        verify_bake(linear, output.read_bytes())
+        output.write_bytes(mark_corrected_color(output.read_bytes()))
         output.replace(destination)
+
+
+def needs_color_correction(path):
+    return has_baked_color(path) and color_encoding(path) != COLOR_ENCODING
+
+
+def correct_model_colors(path):
+    raw = path.read_bytes()
+    corrected = correct_legacy_texture(raw)
+    if corrected == raw:
+        return False
+    with tempfile.TemporaryDirectory(dir=path.parent) as temp:
+        output = Path(temp) / "corrected.glb"
+        output.write_bytes(corrected)
+        if (not has_baked_color(output) or color_encoding(output) != COLOR_ENCODING
+                or len(corrected) > 80 * 1024 * 1024):
+            raise ValueError("色変換を修正したGLBを検証できませんでした。")
+        output.replace(path)
+    return True

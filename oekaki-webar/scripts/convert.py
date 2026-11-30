@@ -5,7 +5,8 @@ import traceback
 from pathlib import Path
 
 from slots import drawings, read_status, write_status
-from texture import bake_color_glb, has_baked_color
+from texture import (bake_color_glb, has_baked_color, needs_color_correction,
+                     correct_model_colors)
 
 
 def pending(store, retry):
@@ -28,6 +29,16 @@ def unbaked_models(store):
         if status.get("source") == digest and status.get("state") == "ready" and model.is_file():
             if not model.is_symlink() and not has_baked_color(model):
                 yield model
+
+
+def models_to_correct(store):
+    for slot, _, digest in drawings():
+        directory = store / slot
+        status = read_status(directory)
+        model = directory / f"{slot}.glb"
+        if (status.get("source") == digest and status.get("state") == "ready"
+                and model.is_file() and not model.is_symlink() and needs_color_correction(model)):
+            yield model
 
 
 def prepare_image(path):
@@ -112,16 +123,26 @@ def main():
     items = list(pending(args.store, args.retry))
     if args.mode == "scan":
         unbaked = list(unbaked_models(args.store))
-        print(f"{len(items)} drawing(s) to convert, {len(unbaked)} existing model(s) to bake")
+        corrections = list(models_to_correct(args.store))
+        print(f"{len(items)} drawing(s) to convert, {len(unbaked)} existing model(s) to bake, "
+              f"{len(corrections)} model(s) to color-correct")
         if output := os.environ.get("GITHUB_OUTPUT"):
             with open(output, "a", encoding="utf-8") as handle:
                 print(f"pending={'true' if items else 'false'}", file=handle)
                 print(f"baking={'true' if items or unbaked else 'false'}", file=handle)
+                print(f"colors={'true' if corrections else 'false'}", file=handle)
     elif args.mode == "mark-failures":
         for slot, _, digest in items:
             write_status(args.store / slot, "failed", digest)
     elif args.mode == "generate":
         failed = False
+        for path in models_to_correct(args.store):
+            try:
+                print(f"Correcting legacy color encoding in {path}", flush=True)
+                correct_model_colors(path)
+            except Exception:
+                traceback.print_exc()
+                failed = True
         for path in unbaked_models(args.store):
             try:
                 print(f"Baking existing {path}", flush=True)

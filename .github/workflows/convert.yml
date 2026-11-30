@@ -69,7 +69,7 @@ jobs:
           tar -xf "$archive"
           echo "BLENDER_BIN=$RUNNER_TEMP/blender-4.3.2-linux-x64/blender" >> "$GITHUB_ENV"
       - name: Install texture verification dependencies for existing models
-        if: steps.scan.outputs.baking == 'true' && steps.scan.outputs.pending != 'true'
+        if: (steps.scan.outputs.baking == 'true' || steps.scan.outputs.colors == 'true') && steps.scan.outputs.pending != 'true'
         run: python -m pip install numpy==1.26.4 Pillow==11.3.0
       - name: Check out TripoSR
         if: steps.scan.outputs.pending == 'true'
@@ -107,8 +107,8 @@ jobs:
           export CMAKE_PREFIX_PATH="$(python -c 'import torch; print(torch.utils.cmake_prefix_path)')"
           python -m pip install --no-build-isolation 'git+https://github.com/tatsy/torchmcubes.git@3381600ddc3d2e4d74222f8495866be5fafbace4'
           python -m pip check
-      - name: Reconstruct new drawings and bake GLB base color
-        if: steps.scan.outputs.baking == 'true'
+      - name: Reconstruct drawings, bake base color and correct legacy colors
+        if: steps.scan.outputs.baking == 'true' || steps.scan.outputs.colors == 'true'
         run: |
           python_bin=python
           if [[ -x .venv/bin/python ]]; then python_bin=.venv/bin/python; fi
