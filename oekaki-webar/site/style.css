@@ -782,7 +782,7 @@ select,
     size: A4 portrait;
     margin: 10mm;
   }
-  html,
+  :root,
   body {
     background: white;
     color: black;
