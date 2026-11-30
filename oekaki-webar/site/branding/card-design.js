@@ -1,11 +1,11 @@
 export default {
   "width": 90.75,
   "height": 127.5,
-  "logoTop": 6.58,
+  "logoTop": 5.8,
   "logoWidth": 75.5,
   "numberTop": 26,
-  "numberHeight": 10,
-  "digitGap": 0.88339222614841,
+  "numberHeight": 8.1,
+  "digitGap": 0.715547703180212,
   "marker": {
     "x": 3,
     "y": 38.82,
@@ -19,10 +19,10 @@ export default {
         724
       ],
       "bounds": [
-        28,
-        150,
-        2128,
-        556
+        29,
+        77,
+        2035,
+        657
       ]
     },
     "digits-01.png": {
@@ -59,8 +59,8 @@ export default {
         1099,
         675
       ],
-      "scale": 0.0176678445229682,
-      "topOffset": 0.0176678445229682
+      "scale": 0.014310954063604239,
+      "topOffset": 0.014310954063604239
     },
     "1": {
       "sheet": "digits-01.png",
@@ -70,7 +70,7 @@ export default {
         1515,
         662
       ],
-      "scale": 0.0176678445229682,
+      "scale": 0.014310954063604239,
       "topOffset": 0.0
     },
     "2": {
@@ -81,8 +81,8 @@ export default {
         382,
         415
       ],
-      "scale": 0.02680965147453083,
-      "topOffset": 0
+      "scale": 0.021715817694369973,
+      "topOffset": 0.0
     },
     "3": {
       "sheet": "digits-2-9.png",
@@ -92,8 +92,8 @@ export default {
         817,
         419
       ],
-      "scale": 0.026525198938992044,
-      "topOffset": 0
+      "scale": 0.021485411140583555,
+      "topOffset": 0.0
     },
     "4": {
       "sheet": "digits-2-9.png",
@@ -103,8 +103,8 @@ export default {
         1276,
         418
       ],
-      "scale": 0.026595744680851064,
-      "topOffset": 0
+      "scale": 0.02154255319148936,
+      "topOffset": 0.0
     },
     "5": {
       "sheet": "digits-2-9.png",
@@ -114,8 +114,8 @@ export default {
         1701,
         419
       ],
-      "scale": 0.02666666666666667,
-      "topOffset": 0
+      "scale": 0.0216,
+      "topOffset": 0.0
     },
     "6": {
       "sheet": "digits-2-9.png",
@@ -125,8 +125,8 @@ export default {
         385,
         861
       ],
-      "scale": 0.02631578947368421,
-      "topOffset": 0
+      "scale": 0.021315789473684208,
+      "topOffset": 0.0
     },
     "7": {
       "sheet": "digits-2-9.png",
@@ -136,8 +136,8 @@ export default {
         824,
         860
       ],
-      "scale": 0.02666666666666667,
-      "topOffset": 0
+      "scale": 0.0216,
+      "topOffset": 0.0
     },
     "8": {
       "sheet": "digits-2-9.png",
@@ -147,8 +147,8 @@ export default {
         1276,
         861
       ],
-      "scale": 0.02631578947368421,
-      "topOffset": 0
+      "scale": 0.021315789473684208,
+      "topOffset": 0.0
     },
     "9": {
       "sheet": "digits-2-9.png",
@@ -158,8 +158,10 @@ export default {
         1712,
         861
       ],
-      "scale": 0.02631578947368421,
-      "topOffset": 0
+      "scale": 0.021315789473684208,
+      "topOffset": 0.0
     }
-  }
+  },
+  "logoMaxHeight": 18.5,
+  "inkColor": "#003561"
 };

@@ -1,9 +1,9 @@
-import design from '../branding/card-design.js?v=1';
+import design from '../branding/card-design.js?v=2';
 
 const svgNS = 'http://www.w3.org/2000/svg';
 const markerCache = new Map();
 const embeddedAssets = new Map();
-const assetURL = (name) => new URL('../branding/' + name, import.meta.url).href;
+const assetURL = (name) => new URL('../branding/' + name + '?v=2', import.meta.url).href;
 let ready;
 
 function element(name, attributes = {}) {
@@ -41,7 +41,7 @@ function markerFor(id) {
   return markerCache.get(id);
 }
 
-function addInk(root, defs, id, sheet, bounds, left, top, scale, padding = 0) {
+function addInk(root, defs, id, sheet, bounds, left, top, scale, padding = 0, filterId) {
   const [x0, y0, x1, y1] = bounds;
   const [pixelWidth, pixelHeight] = design.images[sheet].size;
   const clip = element('clipPath', { id, clipPathUnits: 'userSpaceOnUse' });
@@ -52,11 +52,47 @@ function addInk(root, defs, id, sheet, bounds, left, top, scale, padding = 0) {
   }));
   defs.append(clip);
   const group = element('g', { 'clip-path': 'url(#' + id + ')' });
-  group.append(element('image', {
+  const image = element('image', {
     href: assetURL(sheet), x: left - x0 * scale, y: top - y0 * scale,
     width: pixelWidth * scale, height: pixelHeight * scale,
-  }));
+  });
+  if (filterId) image.setAttribute('filter', 'url(#' + filterId + ')');
+  group.append(image);
   root.append(group);
+}
+
+// The number retains its approved outline and receives the wordmark's navy ink.
+function numberLayer(root, defs, id, box, drawInk) {
+  const [x, y, width, height] = box;
+  const filterId = id + '-alpha';
+  const maskId = id + '-mask';
+  const filter = element('filter', { id: filterId, 'color-interpolation-filters': 'sRGB' });
+  filter.append(element('feColorMatrix', {
+    type: 'matrix',
+    values: '0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  -0.2126 -0.7152 -0.0722 1 0',
+  }));
+  const mask = element('mask', {
+    id: maskId, maskUnits: 'userSpaceOnUse', x, y, width, height,
+    style: 'mask-type: alpha',
+  });
+  defs.append(filter, mask);
+  drawInk(mask, filterId);
+  root.append(element('rect', { x, y, width, height,
+    fill: design.inkColor, mask: 'url(#' + maskId + ')' }));
+}
+
+export function createBrandLogo() {
+  const [x0, y0, x1, y1] = design.images['workshop-logo.png'].bounds;
+  const [width, height] = design.images['workshop-logo.png'].size;
+  const root = element('svg', {
+    viewBox: `${x0} ${y0} ${x1 - x0} ${y1 - y0}`,
+    width: x1 - x0, height: y1 - y0, role: 'img', 'aria-label': 'お絵かき立体工房',
+  });
+  const title = element('title');
+  title.textContent = 'お絵かき立体工房';
+  root.append(title, element('rect', { x: x0, y: y0, width: x1 - x0, height: y1 - y0, fill: 'white' }),
+    element('image', { href: assetURL('workshop-logo.png'), width, height }));
+  return root;
 }
 
 export async function createCardFace(id) {
@@ -73,25 +109,33 @@ export async function createCardFace(id) {
   const defs = element('defs');
   root.append(defs);
   const logo = design.images['workshop-logo.png'].bounds;
-  const logoScale = design.logoWidth / (logo[2] - logo[0]);
+  const logoScale = Math.min(design.logoWidth / (logo[2] - logo[0]),
+    design.logoMaxHeight / (logo[3] - logo[1]));
+  const logoWidth = (logo[2] - logo[0]) * logoScale;
   addInk(root, defs, `card-${id}-logo`, 'workshop-logo.png', logo,
-    (design.width - design.logoWidth) / 2, design.logoTop, logoScale);
+    (design.width - logoWidth) / 2, design.logoTop, logoScale, 0.03);
 
   if (id === '01') {
     const bounds = design.images['digits-01.png'].bounds;
     const scale = design.numberHeight / (bounds[3] - bounds[1]);
     const width = (bounds[2] - bounds[0]) * scale;
-    addInk(root, defs, `card-${id}-number`, 'digits-01.png', bounds,
-      (design.width - width) / 2, design.numberTop, scale);
+    numberLayer(root, defs, `card-${id}-number-color`,
+      [(design.width - width) / 2, design.numberTop, width, design.numberHeight], (mask, filterId) => {
+        addInk(mask, defs, `card-${id}-number`, 'digits-01.png', bounds,
+          (design.width - width) / 2, design.numberTop, scale, 0, filterId);
+      });
   } else {
     const glyphs = [...id].map((digit) => design.glyphs[digit]);
     const widths = glyphs.map((glyph) => (glyph.bounds[2] - glyph.bounds[0]) * glyph.scale);
-    let left = (design.width - widths.reduce((sum, width) => sum + width, 0)
-      - design.digitGap * (glyphs.length - 1)) / 2;
-    glyphs.forEach((glyph, index) => {
-      addInk(root, defs, `card-${id}-digit-${index}`, glyph.sheet, glyph.bounds,
-        left, design.numberTop + glyph.topOffset, glyph.scale, 2 * glyph.scale);
-      left += widths[index] + design.digitGap;
+    const width = widths.reduce((sum, value) => sum + value, 0) + design.digitGap * (glyphs.length - 1);
+    numberLayer(root, defs, `card-${id}-number-color`,
+      [(design.width - width) / 2, design.numberTop, width, design.numberHeight], (mask, filterId) => {
+      let left = (design.width - width) / 2;
+      glyphs.forEach((glyph, index) => {
+        addInk(mask, defs, `card-${id}-digit-${index}`, glyph.sheet, glyph.bounds,
+          left, design.numberTop + glyph.topOffset, glyph.scale, 2 * glyph.scale, filterId);
+        left += widths[index] + design.digitGap;
+      });
     });
   }
   const qr = document.importNode(marker, true);
@@ -124,13 +168,17 @@ function embeddedAsset(url) {
   return embeddedAssets.get(url);
 }
 
-export async function downloadCard(face, id, format) {
+export async function serializeArtwork(face) {
   const clone = face.cloneNode(true);
   clone.removeAttribute('class');
   await Promise.all([...clone.querySelectorAll('image')].map(async (image) => {
     image.setAttribute('href', await embeddedAsset(image.getAttribute('href')));
   }));
-  let blob = new Blob([new XMLSerializer().serializeToString(clone)], { type: 'image/svg+xml' });
+  return new XMLSerializer().serializeToString(clone);
+}
+
+export async function downloadCard(face, id, format) {
+  let blob = new Blob([await serializeArtwork(face)], { type: 'image/svg+xml' });
   if (format === 'png') {
     const svgURL = URL.createObjectURL(blob);
     try {

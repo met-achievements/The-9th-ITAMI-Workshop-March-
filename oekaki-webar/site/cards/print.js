@@ -1,4 +1,4 @@
-import { createCardFace, downloadCard, prepareArtwork } from './artwork.js?v=1';
+import { createCardFace, downloadCard, prepareArtwork } from './artwork.js?v=3';
 
 const first = document.getElementById('first'),
   last = document.getElementById('last');
