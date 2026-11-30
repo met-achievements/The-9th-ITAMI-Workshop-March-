@@ -1,4 +1,4 @@
-"""Compare TripoSR's linear vertex colors to the PNG actually embedded in its baked GLB."""
+"""Compare explicitly linearized TripoSR vertex colors with the baked PNG."""
 import io
 import json
 import struct

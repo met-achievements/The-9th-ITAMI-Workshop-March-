@@ -41,6 +41,10 @@ jobs:
           cp -R _site/. public/
       - name: Check the workshop and snow globe
         run: node --test oekaki-webar/tests/*.mjs christmas-snow-globe/tests/*.mjs
+      - name: Check workshop color conversion
+        run: |
+          python3 -m pip install numpy==1.26.4 Pillow==11.3.0
+          python3 -m unittest discover -s oekaki-webar/tests -p 'test_*.py'
       - name: Publish the numbered asset folders
         working-directory: oekaki-webar
         run: python3 scripts/build_site.py ../public/oekaki-webar
