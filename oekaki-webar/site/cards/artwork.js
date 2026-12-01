@@ -1,9 +1,9 @@
-import design from '../branding/card-design.js?v=2';
+import design from '../branding/card-design.js?v=3';
 
 const svgNS = 'http://www.w3.org/2000/svg';
 const markerCache = new Map();
 const embeddedAssets = new Map();
-const assetURL = (name) => new URL('../branding/' + name + '?v=2', import.meta.url).href;
+const assetURL = (name) => new URL('../branding/' + name + '?v=3', import.meta.url).href;
 let ready;
 
 function element(name, attributes = {}) {
@@ -90,7 +90,7 @@ export function createBrandLogo() {
   });
   const title = element('title');
   title.textContent = 'お絵かき立体工房';
-  root.append(title, element('rect', { x: x0, y: y0, width: x1 - x0, height: y1 - y0, fill: 'white' }),
+  root.append(title,
     element('image', { href: assetURL('workshop-logo.png'), width, height }));
   return root;
 }
