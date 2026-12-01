@@ -145,7 +145,6 @@ for (const template of drawingTemplates) {
     selectedTemplate = template.name;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     drawTemplate(canvas, template);
-    pickTool('bucket');
     templateDialog.close();
     refresh();
     drawingActivity();
