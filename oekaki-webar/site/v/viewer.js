@@ -164,6 +164,8 @@ async function check() {
       model.setAttribute('camera-controls', '');
       model.setAttribute('touch-action', 'none');
       model.setAttribute('shadow-intensity', '0.7');
+      // model-viewer 3.4 defaults to ACES, which desaturates the drawing's colors.
+      model.setAttribute('tone-mapping', 'commerce');
       model.setAttribute('alt', slot + '番の絵からできた3D作品');
       model.setAttribute('camera-orbit', '180deg 80deg auto');
       model.setAttribute('loading', 'eager');

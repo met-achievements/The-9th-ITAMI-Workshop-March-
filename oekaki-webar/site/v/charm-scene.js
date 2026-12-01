@@ -74,10 +74,13 @@ export function charmScene(THREE, canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.NoToneMapping;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(50, 1, 0.01, 1000);
-  scene.add(new THREE.AmbientLight(0xffffff, 1));
-  const light = new THREE.DirectionalLight(0xffffff, 0.65);
+  // Limit combined light intensity so the paint is not washed out. Keep a
+  // weaker directional light to show depth as the card turns.
+  scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+  const light = new THREE.DirectionalLight(0xffffff, 0.2);
   light.position.set(1, 2, 3);
   scene.add(light);
   const loader = new THREE.GLTFLoader();
