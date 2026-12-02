@@ -10,7 +10,7 @@
       content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'none'; form-action 'none'"
     />
     <title>おえかき立体工房</title>
-    <link rel="stylesheet" href="style.css?v=13" />
+    <link rel="stylesheet" href="style.css?v=14" />
   </head>
   <body>
     <header class="bar">
@@ -29,10 +29,27 @@
         </div>
         <div class="workbench">
           <div class="canvas-frame">
+            <div class="canvas-modes" role="group" aria-label="キャンバスの使い方">
+              <button type="button" id="draw-mode" aria-pressed="true"><span aria-hidden="true">✎</span> 描く・ぬる</button>
+              <button type="button" id="move" aria-pressed="false" disabled><span aria-hidden="true">✥</span> 絵を動かす</button>
+            </div>
+            <p id="canvas-guide" class="canvas-guide" role="status">テンプレートを追加したら「絵を動かす」で並べよう。</p>
             <div class="paper">
               <canvas id="sheet" width="768" height="768" tabindex="0" aria-label="お絵かきキャンバス" aria-describedby="move-help"></canvas>
               <canvas id="template-selection" width="768" height="768" aria-hidden="true"></canvas>
+              <div id="transform-handles" hidden>
+                <button type="button" class="transform-handle resize-handle corner-nw" data-corner="0" aria-label="左上の角をドラッグして大きさを変える" title="ドラッグで大きさを変える"><span aria-hidden="true">⤢</span></button>
+                <button type="button" class="transform-handle resize-handle corner-ne" data-corner="1" aria-label="右上の角をドラッグして大きさを変える" title="ドラッグで大きさを変える"><span aria-hidden="true">⤡</span></button>
+                <button type="button" class="transform-handle resize-handle corner-se" data-corner="2" aria-label="右下の角をドラッグして大きさを変える" title="ドラッグで大きさを変える"><span aria-hidden="true">⤢</span><span class="handle-caption" aria-hidden="true">大きさ</span></button>
+                <button type="button" class="transform-handle resize-handle corner-sw" data-corner="3" aria-label="左下の角をドラッグして大きさを変える" title="ドラッグで大きさを変える"><span aria-hidden="true">⤡</span></button>
+                <button type="button" id="rotate-handle" class="transform-handle rotate-handle" aria-label="丸をドラッグして角度を変える" title="ドラッグで角度を変える"><span aria-hidden="true">↻</span><span class="handle-caption" aria-hidden="true">回す</span></button>
+              </div>
               <div id="hint" aria-hidden="true">ゆびやペンで描いてね</div>
+            </div>
+            <div id="gesture-guide" class="gesture-guide" hidden aria-label="テンプレートの動かし方">
+              <span><b aria-hidden="true">✥</b> 絵をつかんで移動</span>
+              <span><b aria-hidden="true">⤢</b> 角で大きさ</span>
+              <span><b aria-hidden="true">↻</b> 丸で角度</span>
             </div>
           </div>
           <fieldset id="tools" class="toolbox">
@@ -41,17 +58,19 @@
               テンプレートを追加（0 / 3）
             </button>
             <div id="template-controls" class="template-controls" hidden>
-              <label class="group-title" for="active-template">動かすテンプレート</label>
+              <label class="group-title" for="active-template">選んでいるテンプレート</label>
               <select id="active-template"></select>
               <div class="template-actions">
-                <button type="button" id="move" aria-pressed="false">いどう</button>
                 <button type="button" id="remove-template">選んだものを削除</button>
               </div>
-              <p id="move-help" class="small">「いどう」で絵をドラッグしてね。キャンバスを選ぶと矢印キーでも動かせるよ。</p>
-              <label class="group-title" for="template-angle">角度 <output id="angle-value" for="template-angle">0°</output></label>
-              <input type="range" id="template-angle" min="-180" max="180" step="1" value="0" />
-              <label class="group-title" for="template-size">大きさ <output id="size-value" for="template-size">55%</output></label>
-              <input type="range" id="template-size" min="20" max="100" step="1" value="55" />
+              <p id="move-help" class="small">重なっている絵は、この一覧からも選べます。キャンバスでは矢印キーでも移動できます。</p>
+              <details class="precise-transform">
+                <summary>数字で細かく調整</summary>
+                <label class="group-title" for="template-angle">角度 <output id="angle-value" for="template-angle">0°</output></label>
+                <input type="range" id="template-angle" min="-180" max="180" step="1" value="0" />
+                <label class="group-title" for="template-size">大きさ <output id="size-value" for="template-size">55%</output></label>
+                <input type="range" id="template-size" min="20" max="100" step="1" value="55" />
+              </details>
             </div>
             <div>
               <h2>色を選ぶ</h2>
@@ -144,6 +163,6 @@
         </div>
       </form>
     </dialog>
-    <script src="studio.js?v=14" type="module"></script>
+    <script src="studio.js?v=15" type="module"></script>
   </body>
 </html>

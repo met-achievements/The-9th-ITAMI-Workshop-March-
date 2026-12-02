@@ -31,10 +31,10 @@ const server = http.createServer((request, response) => {
       const cdp = touch ? await page.context().newCDPSession(page) : null;
       const errors = [];
       page.on('pageerror', (error) => errors.push(error.message));
-      await page.goto(`http://127.0.0.1:${server.address().port}`, { waitUntil: 'networkidle' });
+      await page.goto(process.env.TEMPLATE_TEST_URL || `http://127.0.0.1:${server.address().port}`, { waitUntil: 'networkidle' });
       const sheet = page.locator('#sheet');
       const image = () => sheet.evaluate((canvas) => canvas.toDataURL());
-      const pressed = () => page.locator('[aria-pressed="true"]').evaluateAll((buttons) => buttons.map((b) => b.id).filter(Boolean));
+      const pressed = () => page.locator('[aria-pressed="true"]').evaluateAll((buttons) => buttons.map((b) => b.id).filter((id) => ['pen', 'bucket', 'eraser', 'move'].includes(id)));
       const pixel = (x, y) => sheet.evaluate((canvas, [x, y]) => [...canvas.getContext('2d').getImageData(x, y, 1, 1).data], [x, y]);
       async function click(x, y) {
         await sheet.scrollIntoViewIfNeeded();
@@ -68,6 +68,13 @@ const server = http.createServer((request, response) => {
           }
           input.dispatchEvent(new Event('change', { bubbles: true }));
         }, values);
+      }
+      async function handlePosition(selector) {
+        await sheet.scrollIntoViewIfNeeded();
+        const canvasBox = await sheet.boundingBox(), handleBox = await page.locator(selector).boundingBox();
+        assert.ok(handleBox && handleBox.width >= 44 && handleBox.height >= 44, 'Handles must have a finger-sized target');
+        return [(handleBox.x + handleBox.width / 2 - canvasBox.x) * 768 / canvasBox.width,
+          (handleBox.y + handleBox.height / 2 - canvasBox.y) * 768 / canvasBox.height];
       }
       async function add(index = 5) {
         await page.locator('#choose-template').click();
@@ -130,6 +137,35 @@ const server = http.createServer((request, response) => {
       await page.locator('#undo').click();
       await page.locator('#undo').click();
       assert.equal(await image(), transformed);
+
+      // The visible controls on the artwork support mouse and real touch-pointer gestures.
+      await page.locator('#move').click();
+      assert.equal(await page.locator('#transform-handles').isVisible(), true);
+      const rotation = await handlePosition('#rotate-handle');
+      const pivot = [0.32 * 768, 0.58 * 768];
+      const rotatedEnd = [pivot[0] - (rotation[1] - pivot[1]), pivot[1] + (rotation[0] - pivot[0])];
+      await stroke(...rotation, rotatedEnd[0] - rotation[0], rotatedEnd[1] - rotation[1]);
+      assert.ok(Math.abs(Number(await page.locator('#template-angle').inputValue()) - 137) <= 1, 'The round handle rotates the artwork');
+      assert.notEqual(await image(), transformed);
+      await page.locator('#undo').click();
+      assert.equal(await image(), transformed, 'One undo restores a rotation-handle gesture');
+      for (const corner of [0, 1, 2, 3]) {
+        const start = await handlePosition(`[data-corner="${corner}"]`);
+        const opposite = await handlePosition(`[data-corner="${(corner + 2) % 4}"]`);
+        await stroke(...start, (start[0] - opposite[0]) * 0.25, (start[1] - opposite[1]) * 0.25);
+        const size = Number(await page.locator('#template-size').inputValue());
+        assert.ok(size >= 51 && size <= 54, `Corner ${corner} must resize the rotated artwork: ${size}`);
+        assert.notEqual(await image(), transformed);
+        await page.locator('#undo').click();
+        assert.equal(await image(), transformed, 'One undo restores a resize-handle gesture');
+      }
+      await page.locator('#rotate-handle').focus();
+      await page.keyboard.press('ArrowRight');
+      assert.equal(await page.locator('#template-angle').inputValue(), '52', 'Rotation handles also work from the keyboard');
+      await page.locator('#undo').click();
+      await page.locator('#draw-mode').click();
+      assert.equal(await page.locator('#transform-handles').isVisible(), false);
+      assert.deepEqual(await pressed(), ['eraser'], 'Drawing mode restores the previously chosen drawing tool');
 
       // Duplicate templates are independent; the fourth addition is blocked.
       await page.locator('#bucket').click();
@@ -209,6 +245,7 @@ const server = http.createServer((request, response) => {
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
       if (output) {
         fs.mkdirSync(output, { recursive: true });
+        await page.locator('#move').click();
         await page.locator('#studio').scrollIntoViewIfNeeded();
         await page.screenshot({ path: path.join(output, `templates-${width}.png`), fullPage: true });
       }

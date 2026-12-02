@@ -181,6 +181,53 @@ h2,
   border-radius: 18px;
   padding: clamp(0.5rem, 1.7vw, 1.05rem);
 }
+.canvas-modes {
+  display: flex;
+  gap: 0.5rem;
+}
+.canvas-modes button {
+  flex: 1;
+  gap: 0.4rem;
+  padding-inline: 0.4rem;
+  font-size: 0.95rem;
+}
+.canvas-modes button > span {
+  font-size: 1.3rem;
+  line-height: 1;
+}
+.canvas-modes [aria-pressed='true'] {
+  background: var(--green);
+  color: white;
+  border-color: var(--green);
+}
+.canvas-guide {
+  min-height: 2.9em;
+  margin: 0.65rem 0;
+  color: #274e3e;
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+.gesture-guide {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem 0.85rem;
+  padding-top: 0.7rem;
+  font-size: 0.8rem;
+  color: #274e3e;
+}
+.gesture-guide span {
+  white-space: nowrap;
+}
+.gesture-guide b {
+  display: inline-block;
+  margin-right: 0.2rem;
+  color: var(--green);
+  font-size: 1.05rem;
+}
+.gesture-guide span:last-child b {
+  color: #7651b6;
+}
 .paper {
   position: relative;
   aspect-ratio: 1;
@@ -203,6 +250,64 @@ canvas#sheet {
   width: 100%;
   height: 100%;
   pointer-events: none;
+}
+#transform-handles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+button.transform-handle {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--green);
+  border-radius: 12px;
+  background: white;
+  box-shadow: 0 2px 8px #182a2825;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  color: var(--green);
+  font-size: 1.4rem;
+  line-height: 1;
+}
+button.transform-handle:hover {
+  background: #e4f4e9;
+}
+.corner-nw, .corner-se {
+  cursor: nwse-resize;
+}
+.corner-ne, .corner-sw {
+  cursor: nesw-resize;
+}
+button.rotate-handle {
+  border-radius: 50%;
+  border-color: #7651b6;
+  color: #6843a8;
+  background: #faf7ff;
+  cursor: grab;
+}
+.handle-caption {
+  position: absolute;
+  top: calc(100% + 5px);
+  padding: 0.2rem 0.4rem;
+  border-radius: 5px;
+  background: var(--green);
+  color: white;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.rotate-handle .handle-caption {
+  top: auto;
+  bottom: calc(100% + 5px);
+  background: #7651b6;
 }
 canvas#sheet[data-tool='move'] {
   cursor: grab;
@@ -272,11 +377,24 @@ canvas#sheet[data-dragging='true'] {
   font-size: 0.85rem;
 }
 #move[aria-pressed='true'] {
-  background: var(--light);
-  border-color: #73a890;
+  background: var(--green);
+  border-color: var(--green);
+  color: white;
 }
 #move-help {
   margin: 0.5rem 0 0.75rem;
+}
+.precise-transform summary {
+  min-height: 44px;
+  padding-block: 0.6rem;
+  cursor: pointer;
+  color: var(--green);
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+.precise-transform summary:focus-visible {
+  outline: 3px solid #de7925;
+  outline-offset: 3px;
 }
 .palette {
   display: grid;
