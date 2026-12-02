@@ -1,0 +1,224 @@
+// Run with Node.js and Playwright installed, or set PLAYWRIGHT_MODULE to its module path.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const http = require('node:http');
+const path = require('node:path');
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+
+const root = path.resolve(__dirname, '../site');
+const output = process.env.TEMPLATE_TEST_OUTPUT;
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
+const server = http.createServer((request, response) => {
+  let file = path.resolve(root, '.' + decodeURIComponent(new URL(request.url, 'http://localhost').pathname));
+  if (file !== root && !file.startsWith(root + path.sep)) return response.writeHead(403).end();
+  try {
+    if (fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
+    response.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' });
+    fs.createReadStream(file).pipe(response);
+  } catch { response.writeHead(404).end(); }
+});
+
+(async () => {
+  let browser;
+  try {
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    browser = await chromium.launch({ headless: true,
+      ...(process.env.BROWSER_PATH ? { executablePath: process.env.BROWSER_PATH } : {}) });
+    for (const width of [1440, 390]) {
+      const touch = width === 390;
+      const page = await browser.newPage({ viewport: { width, height: 1050 }, acceptDownloads: true,
+        hasTouch: touch, isMobile: touch });
+      const cdp = touch ? await page.context().newCDPSession(page) : null;
+      const errors = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      await page.goto(`http://127.0.0.1:${server.address().port}`, { waitUntil: 'networkidle' });
+      const sheet = page.locator('#sheet');
+      const image = () => sheet.evaluate((canvas) => canvas.toDataURL());
+      const pressed = () => page.locator('[aria-pressed="true"]').evaluateAll((buttons) => buttons.map((b) => b.id).filter(Boolean));
+      const pixel = (x, y) => sheet.evaluate((canvas, [x, y]) => [...canvas.getContext('2d').getImageData(x, y, 1, 1).data], [x, y]);
+      async function click(x, y) {
+        await sheet.scrollIntoViewIfNeeded();
+        const box = await sheet.boundingBox();
+        const screenX = box.x + x / 768 * box.width, screenY = box.y + y / 768 * box.height;
+        if (touch) await page.touchscreen.tap(screenX, screenY);
+        else await page.mouse.click(screenX, screenY);
+      }
+      async function stroke(x, y, dx, dy) {
+        await sheet.scrollIntoViewIfNeeded();
+        const box = await sheet.boundingBox();
+        if (touch) {
+          const position = (fraction) => [{ x: box.x + (x + dx * fraction) / 768 * box.width,
+            y: box.y + (y + dy * fraction) / 768 * box.height }];
+          await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: position(0) });
+          for (let i = 1; i <= 5; i++)
+            await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: position(i / 5) });
+          await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        } else {
+          await page.mouse.move(box.x + x / 768 * box.width, box.y + y / 768 * box.height);
+          await page.mouse.down();
+          await page.mouse.move(box.x + (x + dx) / 768 * box.width, box.y + (y + dy) / 768 * box.height, { steps: 5 });
+          await page.mouse.up();
+        }
+      }
+      async function range(id, ...values) {
+        await page.locator('#' + id).evaluate((input, values) => {
+          for (const value of values) {
+            input.value = value;
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+          input.dispatchEvent(new Event('change', { bubbles: true }));
+        }, values);
+      }
+      async function add(index = 5) {
+        await page.locator('#choose-template').click();
+        await page.locator('.template-option').nth(index).click();
+        assert.equal(await page.locator('#templates').evaluate((dialog) => dialog.open), false);
+      }
+
+      // An existing drawing survives additions, and the drawing tool stays selected.
+      await stroke(45, 45, 50, 0);
+      const freehand = await pixel(60, 45);
+      assert.equal(freehand[3], 255);
+      await add();
+      assert.deepEqual(await pressed(), ['pen']);
+      assert.deepEqual(await pixel(60, 45), freehand);
+      assert.equal(await page.locator('#active-template option').count(), 1);
+
+      // Bucket, pen and eraser edit the template; its colors survive transforms.
+      await page.locator('.swatch[data-name="coral"]').click();
+      await page.locator('#bucket').click();
+      await click(246, 445);
+      assert.deepEqual(await pixel(246, 445), [239, 102, 93, 255]);
+      assert.equal((await pixel(20, 600))[3], 0, 'Bucket must stay inside the outline');
+      await page.locator('.swatch[data-name="sky"]').click();
+      await page.locator('#pen').click();
+      await stroke(246, 445, 25, 0);
+      assert.deepEqual(await pixel(246, 445), [81, 169, 222, 255]);
+      await page.locator('#eraser').click();
+      await click(246, 445);
+      assert.equal((await pixel(246, 445))[3], 0);
+      await page.locator('#undo').click();
+      assert.deepEqual(await pixel(246, 445), [81, 169, 222, 255]);
+
+      const painted = await image();
+      await range('template-angle', 10, 22, 47);
+      assert.equal(await page.locator('#angle-value').textContent(), '47°');
+      assert.notEqual(await image(), painted);
+      await page.locator('#undo').click();
+      assert.equal(await image(), painted, 'One undo restores the entire slider gesture');
+      await range('template-angle', 47);
+      await range('template-size', 42);
+      assert.deepEqual(await pixel(246, 445), [81, 169, 222, 255]);
+      const transformed = await image();
+      await page.locator('#move').click();
+      await stroke(246, 445, 80, -70);
+      assert.deepEqual(await pixel(326, 375), [81, 169, 222, 255], 'Painted artwork must move with its template');
+      assert.equal((await pixel(246, 445))[3], 0);
+      await page.locator('#undo').click();
+      assert.equal(await image(), transformed, 'Undo restores position and painted pixels');
+      await page.locator('.swatch[data-name="violet"]').click();
+      await page.locator('#pen').click();
+      await stroke(246, 445, 10, 0);
+      assert.deepEqual(await pixel(246, 445), [152, 132, 203, 255], 'Painting also works after rotation and scaling');
+      await page.locator('#undo').click();
+      assert.equal(await image(), transformed);
+      await stroke(10, 445, 500, 0);
+      for (const x of [40, 246, 490]) assert.deepEqual(await pixel(x, 445), [152, 132, 203, 255], 'Strokes cross template boundaries');
+      await page.locator('#eraser').click();
+      await stroke(10, 445, 500, 0);
+      for (const x of [40, 246, 490]) assert.equal((await pixel(x, 445))[3], 0, 'Eraser crosses template boundaries');
+      await page.locator('#undo').click();
+      await page.locator('#undo').click();
+      assert.equal(await image(), transformed);
+
+      // Duplicate templates are independent; the fourth addition is blocked.
+      await page.locator('#bucket').click();
+      await add();
+      assert.deepEqual(await pressed(), ['bucket']);
+      await page.locator('#eraser').click();
+      await add(1);
+      assert.deepEqual(await pressed(), ['eraser']);
+      assert.equal(await page.locator('#active-template option').count(), 3);
+      const three = await image();
+      await page.locator('#choose-template').click();
+      assert.equal(await page.locator('.template-option:disabled').count(), 6);
+      await page.locator('.template-option').first().evaluate((button) => button.click());
+      assert.equal(await image(), three);
+      await page.locator('#close-templates').click();
+      await page.locator('#active-template').selectOption({ index: 0 });
+      assert.equal(await page.locator('#template-angle').inputValue(), '47');
+      await page.locator('#active-template').selectOption({ index: 1 });
+      assert.equal(await page.locator('#template-angle').inputValue(), '0');
+      await range('template-angle', -64);
+      await page.locator('#active-template').selectOption({ index: 0 });
+      assert.equal(await page.locator('#template-angle').inputValue(), '47', 'Each template keeps its own angle');
+      await page.locator('#move').click();
+      await sheet.focus();
+      const beforeKeys = await image();
+      await page.keyboard.press('Shift+ArrowRight');
+      assert.notEqual(await image(), beforeKeys);
+      await page.locator('#undo').click();
+      assert.equal(await image(), beforeKeys);
+
+      // Selecting a covered template in the list allows dragging it beneath another one.
+      await page.evaluate(async () => {
+        const { TemplateComposition } = await import('./template-composition.js');
+        const { drawingTemplates } = await import('./drawing-templates.js');
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 768;
+        const scene = new TemplateComposition(canvas, canvas.cloneNode());
+        scene.add(drawingTemplates[5]);
+        scene.add(drawingTemplates[5]);
+        const [lower, upper] = scene.items;
+        scene.move(upper, lower.x, lower.y);
+        scene.activeId = lower.id;
+        if (scene.hit([lower.x, lower.y]).id !== upper.id) throw Error('Topmost hit is incorrect');
+        if (scene.hit([lower.x, lower.y], true).id !== lower.id) throw Error('Covered selection cannot be moved');
+      });
+
+      // Export includes the composition and excludes selection guides.
+      const composed = await image();
+      const downloadPromise = page.waitForEvent('download');
+      await page.locator('#download').click();
+      const downloaded = fs.readFileSync(await (await downloadPromise).path()).toString('base64');
+      assert.equal('data:image/png;base64,' + downloaded, composed);
+      const overlayHasInk = await page.locator('#template-selection').evaluate((canvas) =>
+        canvas.getContext('2d').getImageData(0, 0, 768, 768).data.some((value) => value));
+      assert.equal(overlayHasInk, true);
+
+      // Removal frees a slot; undo restores all three templates and their paint.
+      await page.locator('#remove-template').click();
+      assert.equal(await page.locator('#active-template option').count(), 2);
+      await page.locator('#undo').click();
+      assert.equal(await page.locator('#active-template option').count(), 3);
+      assert.equal(await image(), composed);
+      await page.locator('#remove-template').click();
+      await add(0);
+      assert.equal(await page.locator('#active-template option').count(), 3);
+
+      // PNG import replaces the composition and can be undone as one action.
+      const beforeImport = await image();
+      await page.locator('#import').setInputFiles({ name: 'drawing.png', mimeType: 'image/png',
+        buffer: Buffer.from(composed.split(',')[1], 'base64') });
+      await page.waitForFunction(() => document.querySelector('#template-controls').hidden);
+      assert.equal(await page.locator('#active-template option').count(), 0);
+      await page.locator('#undo').click();
+      assert.equal(await page.locator('#active-template option').count(), 3);
+      assert.equal(await image(), beforeImport);
+
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+      if (output) {
+        fs.mkdirSync(output, { recursive: true });
+        await page.locator('#studio').scrollIntoViewIfNeeded();
+        await page.screenshot({ path: path.join(output, `templates-${width}.png`), fullPage: true });
+      }
+      assert.deepEqual(errors, []);
+      console.log(JSON.stringify({ width, additions: 3, drag: true, rotation: true, paintedTransforms: true,
+        undo: true, png: true, preservedTools: true, errors }));
+      await page.close();
+    }
+  } finally {
+    if (browser) await browser.close();
+    await new Promise((resolve) => server.close(resolve));
+  }
+})().catch((error) => { console.error(error); process.exitCode = 1; });
