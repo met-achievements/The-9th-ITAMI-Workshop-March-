@@ -90,6 +90,7 @@ const server = http.createServer((request, response) => {
       assert.deepEqual(await pressed(), ['pen']);
       assert.deepEqual(await pixel(60, 45), freehand);
       assert.equal(await page.locator('#active-template option').count(), 1);
+      assert.equal(await page.locator('#layer-order button:disabled').count(), 4, 'A single template has no stacking changes');
 
       // Bucket, pen and eraser edit the template; its colors survive transforms.
       await page.locator('.swatch[data-name="coral"]').click();
@@ -242,16 +243,66 @@ const server = http.createServer((request, response) => {
       assert.equal(await page.locator('#active-template option').count(), 3);
       assert.equal(await image(), beforeImport);
 
+      // Stack three differently painted templates to verify visible front/back changes.
+      await page.reload({ waitUntil: 'networkidle' });
+      const centers = [[0.32 * 768, 0.58 * 768], [0.70 * 768, 0.58 * 768], [0.50 * 768, 0.28 * 768]];
+      const paints = ['coral', 'sky', 'violet'];
+      for (let i = 0; i < 3; i++) {
+        await add();
+        await page.locator(`.swatch[data-name="${paints[i]}"]`).click();
+        await page.locator('#bucket').click();
+        await click(...centers[i]);
+      }
+      const ids = await page.locator('#active-template option').evaluateAll((options) => options.map((option) => option.value));
+      await page.locator('#move').click();
+      for (const i of [1, 2]) {
+        await page.locator('#active-template').selectOption(ids[i]);
+        await stroke(...centers[i], centers[0][0] - centers[i][0], centers[0][1] - centers[i][1]);
+      }
+      const overlapPixel = [Math.round(centers[0][0]), Math.round(centers[0][1])];
+      const coral = [239, 102, 93, 255], violet = [152, 132, 203, 255];
+      assert.deepEqual(await pixel(...overlapPixel), violet);
+      await page.locator('#active-template').selectOption(ids[0]);
+      assert.equal(await page.locator('[data-order="back"]').isDisabled(), true);
+      assert.equal(await page.locator('[data-order="backward"]').isDisabled(), true);
+      async function changeOrder(direction, expected, visibleColor) {
+        const button = page.locator(`[data-order="${direction}"]`);
+        if (touch) await button.tap(); else await button.click();
+        assert.equal(await page.locator('#active-template').inputValue(), ids[0], 'Reordering must keep the same template selected');
+        assert.deepEqual(await page.locator('#active-template option').evaluateAll((options) => options.map((option) => option.value)), expected);
+        assert.deepEqual(await pixel(...overlapPixel), visibleColor, 'The visible overlap must reflect the new order');
+        assert.equal(await page.locator('#template-angle').inputValue(), '0');
+        assert.equal(await page.locator('#template-size').inputValue(), '55');
+      }
+      await changeOrder('forward', [ids[1], ids[0], ids[2]], violet);
+      await changeOrder('forward', [ids[1], ids[2], ids[0]], coral);
+      assert.equal(await page.locator('[data-order="front"]').isDisabled(), true);
+      assert.equal(await page.locator('[data-order="forward"]').isDisabled(), true);
+      await changeOrder('backward', [ids[1], ids[0], ids[2]], violet);
+      await changeOrder('front', [ids[1], ids[2], ids[0]], coral);
+      const inFront = await image();
+      await changeOrder('back', ids, violet);
+      await page.locator('#undo').click();
+      assert.equal(await image(), inFront, 'Undo restores both stacking order and visible artwork');
+      assert.equal(await page.locator('#active-template').inputValue(), ids[0]);
+      const orderedDownloadPromise = page.waitForEvent('download');
+      await page.locator('#download').click();
+      const orderedPng = fs.readFileSync(await (await orderedDownloadPromise).path()).toString('base64');
+      assert.equal('data:image/png;base64,' + orderedPng, inFront, 'PNG export must preserve stacking order');
+
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
       if (output) {
         fs.mkdirSync(output, { recursive: true });
-        await page.locator('#move').click();
+        await page.locator('#active-template').selectOption(ids[1]);
+        await stroke(...centers[0], -70, -40);
+        await page.locator('#active-template').selectOption(ids[0]);
+        await stroke(...centers[0], 80, 50);
         await page.locator('#studio').scrollIntoViewIfNeeded();
         await page.screenshot({ path: path.join(output, `templates-${width}.png`), fullPage: true });
       }
       assert.deepEqual(errors, []);
       console.log(JSON.stringify({ width, additions: 3, drag: true, rotation: true, paintedTransforms: true,
-        undo: true, png: true, preservedTools: true, errors }));
+        undo: true, png: true, preservedTools: true, stackingOrder: true, errors }));
       await page.close();
     }
   } finally {

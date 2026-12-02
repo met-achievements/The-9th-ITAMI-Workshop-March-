@@ -10,7 +10,7 @@
       content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'none'; form-action 'none'"
     />
     <title>おえかき立体工房</title>
-    <link rel="stylesheet" href="style.css?v=14" />
+    <link rel="stylesheet" href="style.css?v=15" />
   </head>
   <body>
     <header class="bar">
@@ -60,10 +60,20 @@
             <div id="template-controls" class="template-controls" hidden>
               <label class="group-title" for="active-template">選んでいるテンプレート</label>
               <select id="active-template"></select>
+              <div class="layer-section">
+                <h3 class="group-title" id="layer-order-title">重なり順</h3>
+                <div id="layer-order" class="layer-order" role="group" aria-labelledby="layer-order-title">
+                  <button type="button" data-order="front">一番手前へ</button>
+                  <button type="button" data-order="forward">ひとつ手前へ</button>
+                  <button type="button" data-order="backward">ひとつ後ろへ</button>
+                  <button type="button" data-order="back">一番後ろへ</button>
+                </div>
+                <p id="layer-status" class="small" role="status"></p>
+              </div>
               <div class="template-actions">
                 <button type="button" id="remove-template">選んだものを削除</button>
               </div>
-              <p id="move-help" class="small">重なっている絵は、この一覧からも選べます。キャンバスでは矢印キーでも移動できます。</p>
+              <p id="move-help" class="small">重なった絵も一覧から選べます。一覧の下ほど手前の絵です。キャンバスでは矢印キーでも移動できます。</p>
               <details class="precise-transform">
                 <summary>数字で細かく調整</summary>
                 <label class="group-title" for="template-angle">角度 <output id="angle-value" for="template-angle">0°</output></label>
@@ -163,6 +173,6 @@
         </div>
       </form>
     </dialog>
-    <script src="studio.js?v=15" type="module"></script>
+    <script src="studio.js?v=16" type="module"></script>
   </body>
 </html>
