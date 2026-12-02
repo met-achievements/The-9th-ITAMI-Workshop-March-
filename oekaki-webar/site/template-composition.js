@@ -9,6 +9,7 @@ export class TemplateComposition {
     this.base = this.surface();
     this.items = [];
     this.activeId = null;
+    this.boundsCache = new WeakMap();
   }
 
   surface() {
@@ -57,6 +58,57 @@ export class TemplateComposition {
     ];
   }
 
+  worldPoint(item, [x, y]) {
+    const angle = item.angle * Math.PI / 180;
+    const dx = (x - item.surface.width / 2) * item.scale;
+    const dy = (y - item.surface.height / 2) * item.scale;
+    return [item.x + dx * Math.cos(angle) - dy * Math.sin(angle),
+      item.y + dx * Math.sin(angle) + dy * Math.cos(angle)];
+  }
+
+  invalidateBounds() {
+    this.boundsCache = new WeakMap();
+  }
+
+  bounds(item) {
+    if (this.boundsCache.has(item.surface)) return this.boundsCache.get(item.surface);
+    const { width, height } = item.surface;
+    const pixels = item.surface.getContext('2d').getImageData(0, 0, width, height).data;
+    let left = width, top = height, right = 0, bottom = 0;
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+      if (!pixels[(y * width + x) * 4 + 3]) continue;
+      left = Math.min(left, x); top = Math.min(top, y);
+      right = Math.max(right, x + 1); bottom = Math.max(bottom, y + 1);
+    }
+    const bounds = left < right ? { left, top, right, bottom } : { left: 0, top: 0, right: width, bottom: height };
+    this.boundsCache.set(item.surface, bounds);
+    return bounds;
+  }
+
+  geometry() {
+    const item = this.active;
+    if (!item) return null;
+    const unit = this.canvas.width / (this.canvas.getBoundingClientRect().width || this.canvas.width);
+    const padding = 10 * unit / item.scale;
+    const bounds = this.bounds(item);
+    const left = bounds.left - padding, right = bounds.right + padding;
+    const top = bounds.top - padding, bottom = bounds.bottom + padding;
+    const corners = [[left, top], [right, top], [right, bottom], [left, bottom]].map((p) => this.worldPoint(item, p));
+    const topMiddle = this.worldPoint(item, [(left + right) / 2, top]);
+    const rotate = this.worldPoint(item, [(left + right) / 2, top - 44 * unit / item.scale]);
+    const keepVisible = ([x, y], margin = 24) => [
+      Math.max(margin * unit, Math.min(this.canvas.width - margin * unit, x)),
+      Math.max(margin * unit, Math.min(this.canvas.height - margin * unit, y)),
+    ];
+    return { corners, topMiddle, rotate: keepVisible(rotate, 48), handles: corners.map((p) => keepVisible(p)), unit };
+  }
+
+  containsActive(point) {
+    if (!this.active) return false;
+    const [x, y] = this.localPoint(this.active, point), bounds = this.bounds(this.active);
+    return x >= bounds.left && x <= bounds.right && y >= bounds.top && y <= bounds.bottom;
+  }
+
   hit(point, preferActive = false) {
     const ordered = [...this.items].reverse();
     if (preferActive && this.active) {
@@ -101,14 +153,23 @@ export class TemplateComposition {
     }
     const overlay = this.selection.getContext('2d');
     overlay.clearRect(0, 0, this.selection.width, this.selection.height);
-    if (!showSelection || !this.active) return;
+    if (!showSelection || !this.active) return null;
+    const geometry = this.geometry();
     overlay.save();
-    this.transform(overlay, this.active);
     overlay.strokeStyle = '#09634e';
-    overlay.lineWidth = 3 / this.active.scale;
-    overlay.setLineDash([10 / this.active.scale, 7 / this.active.scale]);
-    overlay.strokeRect(1, 1, this.active.surface.width - 2, this.active.surface.height - 2);
+    overlay.lineWidth = 2 * geometry.unit;
+    overlay.beginPath();
+    overlay.moveTo(...geometry.corners[0]);
+    for (const corner of geometry.corners.slice(1)) overlay.lineTo(...corner);
+    overlay.closePath();
+    overlay.stroke();
+    overlay.strokeStyle = '#7651b6';
+    overlay.beginPath();
+    overlay.moveTo(...geometry.topMiddle);
+    overlay.lineTo(...geometry.rotate);
+    overlay.stroke();
     overlay.restore();
+    return geometry;
   }
 
   snapshot() {
@@ -120,6 +181,7 @@ export class TemplateComposition {
   }
 
   restore(state) {
+    this.invalidateBounds();
     this.base.getContext('2d').putImageData(state.base, 0, 0);
     this.items = state.items.map(({ pixels, ...item }) => {
       const surface = this.surface();
@@ -130,6 +192,7 @@ export class TemplateComposition {
   }
 
   importImage(image) {
+    this.invalidateBounds();
     this.items = [];
     this.activeId = null;
     const ctx = this.base.getContext('2d');

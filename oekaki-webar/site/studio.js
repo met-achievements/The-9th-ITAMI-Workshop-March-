@@ -11,7 +11,7 @@ import {
   saveStaffToken,
 } from './upload.js?v=5';
 import { drawTemplate, drawingTemplates } from './drawing-templates.js';
-import { TemplateComposition, templateLimit } from './template-composition.js';
+import { TemplateComposition, templateLimit } from './template-composition.js?v=2';
 import { readReceipt, saveReceipt } from './receipt.js?v=4';
 import { retryPendingRounds } from './event-ranking.js';
 
@@ -21,7 +21,7 @@ const ctx = canvas.getContext('2d', { willReadFrequently: true });
 const composition = new TemplateComposition(canvas, $('template-selection'));
 const settings = $('settings');
 const history = [];
-let drag = null, transformControl = null;
+let drag = null, transformControl = null, drawingTool = 'pen';
 const colors = [
   ['ink', 'すみ色'],
   ['coral', 'あか'],
@@ -101,10 +101,22 @@ function forgetCard() {
 function say(message) {
   $('feedback').textContent = message;
 }
+function render() {
+  const geometry = composition.render(tool === 'move');
+  $('transform-handles').hidden = !geometry || busy;
+  if (!geometry) return;
+  for (const button of $('transform-handles').children) {
+    const position = button.id === 'rotate-handle' ? geometry.rotate : geometry.handles[Number(button.dataset.corner)];
+    button.style.left = `${100 * position[0] / canvas.width}%`;
+    button.style.top = `${100 * position[1] / canvas.height}%`;
+  }
+}
 function refresh() {
   if (!composition.items.length && tool === 'move') pickTool('pen');
-  composition.render(tool === 'move');
+  render();
   refreshTemplates();
+  $('move').disabled = busy || !composition.items.length;
+  $('draw-mode').disabled = busy;
   const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
   hasInk = false;
   for (let i = 3; i < pixels.length; i += 4) {
@@ -127,11 +139,23 @@ function remember() {
 }
 function pickTool(name) {
   tool = name;
+  if (name !== 'move') drawingTool = name;
   for (const id of ['pen', 'bucket', 'eraser', 'move']) $(id).setAttribute('aria-pressed', id === name);
+  $('draw-mode').setAttribute('aria-pressed', name !== 'move');
   canvas.dataset.tool = name;
-  composition.render(tool === 'move');
+  refreshGuide();
+  render();
+}
+function refreshGuide() {
+  const count = composition.items.length;
+  $('gesture-guide').hidden = !count;
+  $('canvas-guide').textContent = tool === 'move'
+    ? '動かしたい絵をタップ。絵・角・上の丸をドラッグしてみよう。'
+    : count ? '並べるときは「絵を動かす」をタップ。色や模様も一緒に動くよ。'
+    : 'テンプレートを追加したら「絵を動かす」で並べよう。';
 }
 function refreshTemplates() {
+  refreshGuide();
   const count = composition.items.length;
   $('choose-template').textContent = `テンプレートを追加（${count} / ${templateLimit}）`;
   $('template-help').textContent = count >= templateLimit
@@ -180,6 +204,10 @@ for (const template of drawingTemplates) {
 for (const id of ['pen', 'bucket', 'eraser', 'move']) $(id).onclick = () => {
   if (!busy && pointer === null) pickTool(id);
 };
+$('draw-mode').onclick = () => {
+  if (!busy && pointer === null) pickTool(drawingTool);
+};
+window.addEventListener('resize', render);
 $('active-template').onchange = (event) => {
   if (busy || pointer !== null) return;
   composition.activeId = event.target.value;
@@ -265,7 +293,7 @@ function stroke(from, to) {
       previous = next;
     }
   }
-  composition.render();
+  render();
 }
 function fillAt(point) {
   const target = composition.paintTarget(point);
@@ -306,6 +334,7 @@ function fillAt(point) {
   remember();
   for (let i = 0; i < tail; i++) data.set(after, queue[i] * 4);
   ctx.putImageData(frame, 0, 0);
+  composition.invalidateBounds();
   refresh();
   if (hasInk) drawingActivity();
 }
@@ -314,13 +343,13 @@ canvas.onpointerdown = (event) => {
   event.preventDefault();
   const here = point(event);
   if (tool === 'move') {
-    const item = composition.hit(here, true);
+    const item = composition.hit(here, true) || (composition.containsActive(here) ? composition.active : null);
     if (!item) return;
     composition.activeId = item.id;
     pointer = event.pointerId;
     canvas.setPointerCapture(pointer);
     canvas.dataset.dragging = 'true';
-    drag = { item, start: here, x: item.x, y: item.y, moved: false };
+    drag = { kind: 'move', item, start: here, x: item.x, y: item.y, moved: false };
     refresh();
     return;
   }
@@ -344,8 +373,22 @@ canvas.onpointermove = (event) => {
       remember();
       drag.moved = true;
     }
-    composition.move(drag.item, drag.x + next[0] - drag.start[0], drag.y + next[1] - drag.start[1]);
-    composition.render(true);
+    if (drag.kind === 'rotate') {
+      const angle = Math.atan2(next[1] - drag.y, next[0] - drag.x);
+      const degrees = drag.angle + (angle - drag.pointerAngle) * 180 / Math.PI;
+      drag.item.angle = normalizedAngle(event.shiftKey ? Math.round(degrees / 15) * 15 : degrees);
+    } else if (drag.kind === 'resize') {
+      const dx = next[0] - drag.anchor[0], dy = next[1] - drag.anchor[1];
+      const ratio = (dx * drag.vector[0] + dy * drag.vector[1]) / drag.distanceSquared;
+      drag.item.scale = Math.max(0.2, Math.min(1, drag.scale * ratio));
+      const actualRatio = drag.item.scale / drag.scale;
+      composition.move(drag.item, drag.anchor[0] + (drag.x - drag.anchor[0]) * actualRatio,
+        drag.anchor[1] + (drag.y - drag.anchor[1]) * actualRatio);
+    } else {
+      composition.move(drag.item, drag.x + next[0] - drag.start[0], drag.y + next[1] - drag.start[1]);
+    }
+    render();
+    refreshTemplates();
     return;
   }
   stroke(lastPoint, next);
@@ -355,11 +398,50 @@ function finishStroke(event) {
   if (pointer !== event.pointerId) return;
   pointer = null;
   if (drag?.moved) drawingActivity();
+  if (!drag) composition.invalidateBounds();
   drag = null;
   delete canvas.dataset.dragging;
   refresh();
 }
 canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = finishStroke;
+function normalizedAngle(angle) {
+  return Math.round(((angle + 180) % 360 + 360) % 360 - 180);
+}
+for (const button of $('transform-handles').children) {
+  const kind = button.id === 'rotate-handle' ? 'rotate' : 'resize';
+  button.onpointerdown = (event) => {
+    const item = composition.active;
+    if (busy || pointer !== null || !item || event.button !== 0) return;
+    event.preventDefault();
+    const here = point(event), geometry = composition.geometry();
+    pointer = event.pointerId;
+    canvas.setPointerCapture(pointer);
+    canvas.dataset.dragging = 'true';
+    drag = { kind, item, start: here, x: item.x, y: item.y, scale: item.scale, angle: item.angle, moved: false };
+    if (kind === 'rotate') drag.pointerAngle = Math.atan2(here[1] - item.y, here[0] - item.x);
+    else {
+      drag.anchor = geometry.corners[(Number(button.dataset.corner) + 2) % 4];
+      drag.vector = [here[0] - drag.anchor[0], here[1] - drag.anchor[1]];
+      drag.distanceSquared = Math.max(1, drag.vector[0] ** 2 + drag.vector[1] ** 2);
+    }
+  };
+  function adjust(direction, large = false) {
+    if (busy || pointer !== null || !composition.active) return;
+    remember();
+    const item = composition.active;
+    if (kind === 'rotate') item.angle = normalizedAngle(item.angle + direction * (large ? 15 : 5));
+    else item.scale = Math.max(0.2, Math.min(1, item.scale + direction * (large ? 0.1 : 0.05)));
+    refresh();
+    drawingActivity();
+  }
+  button.onkeydown = (event) => {
+    const direction = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[event.key];
+    if (!direction) return;
+    event.preventDefault();
+    adjust(direction, event.shiftKey);
+  };
+  button.onclick = (event) => { if (event.detail === 0) adjust(1); };
+}
 canvas.onkeydown = (event) => {
   if (busy || pointer !== null || tool !== 'move' || !composition.active || event.altKey || event.ctrlKey || event.metaKey) return;
   const direction = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
@@ -584,6 +666,7 @@ $('send').onclick = async () => {
   $('tools').disabled = true;
   $('setup').disabled = true;
   say('絵を送信しています…');
+  refresh();
   try {
     if (acquiring) await acquiring;
     if (!lease) await claim(token, preferred);
