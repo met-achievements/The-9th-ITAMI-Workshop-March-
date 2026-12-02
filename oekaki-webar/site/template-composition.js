@@ -49,6 +49,31 @@ export class TemplateComposition {
     this.activeId = this.items.at(-1)?.id ?? null;
   }
 
+  orderTarget(direction) {
+    const index = this.items.findIndex((item) => item.id === this.activeId);
+    if (index < 0) return -1;
+    return {
+      front: this.items.length - 1,
+      forward: Math.min(this.items.length - 1, index + 1),
+      backward: Math.max(0, index - 1),
+      back: 0,
+    }[direction] ?? index;
+  }
+
+  canReorder(direction) {
+    const index = this.items.findIndex((item) => item.id === this.activeId);
+    return index >= 0 && this.orderTarget(direction) !== index;
+  }
+
+  reorderActive(direction) {
+    if (!this.canReorder(direction)) return false;
+    const index = this.items.findIndex((item) => item.id === this.activeId);
+    const target = this.orderTarget(direction);
+    const [item] = this.items.splice(index, 1);
+    this.items.splice(target, 0, item);
+    return true;
+  }
+
   localPoint(item, [x, y]) {
     const angle = -item.angle * Math.PI / 180;
     const dx = x - item.x, dy = y - item.y;

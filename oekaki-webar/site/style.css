@@ -371,6 +371,25 @@ canvas#sheet[data-dragging='true'] {
   gap: 0.4rem;
   margin-top: 0.55rem;
 }
+.layer-section {
+  margin-top: 0.8rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+.layer-order {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+.layer-order button {
+  min-width: 0;
+  padding-inline: 0.3rem;
+  font-size: 0.82rem;
+}
+#layer-status {
+  margin: 0.5rem 0 0;
+  color: var(--green);
+}
 .template-actions button {
   flex: 1;
   padding: 0.45rem;

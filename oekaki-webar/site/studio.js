@@ -11,7 +11,7 @@ import {
   saveStaffToken,
 } from './upload.js?v=5';
 import { drawTemplate, drawingTemplates } from './drawing-templates.js';
-import { TemplateComposition, templateLimit } from './template-composition.js?v=2';
+import { TemplateComposition, templateLimit } from './template-composition.js?v=3';
 import { readReceipt, saveReceipt } from './receipt.js?v=4';
 import { retryPendingRounds } from './event-ranking.js';
 
@@ -168,8 +168,15 @@ function refreshTemplates() {
     select.replaceChildren(...composition.items.map((item, index) => new Option(`${index + 1}. ${item.name}`, item.id)));
   }
   select.value = composition.activeId ?? '';
+  for (const button of $('layer-order').children)
+    button.disabled = busy || !composition.canReorder(button.dataset.order);
   const active = composition.active;
   if (!active) return;
+  const index = composition.items.indexOf(active);
+  $('layer-status').textContent = count < 2 ? '絵を2つ以上追加すると、重なり順を変えられます。'
+    : index === count - 1 ? '選んだ絵は、いま一番手前です。'
+    : index === 0 ? '選んだ絵は、いま一番後ろです。'
+    : `選んだ絵は、手前から${count - index}番目です。`;
   $('template-angle').value = active.angle;
   $('angle-value').textContent = `${active.angle}°`;
   $('template-size').value = Math.round(active.scale * 100);
@@ -218,6 +225,14 @@ $('remove-template').onclick = () => {
   remember();
   composition.removeActive();
   refresh();
+};
+for (const button of $('layer-order').children) button.onclick = () => {
+  const direction = button.dataset.order;
+  if (busy || pointer !== null || !composition.canReorder(direction)) return;
+  remember();
+  composition.reorderActive(direction);
+  refresh();
+  drawingActivity();
 };
 for (const [id, property, multiplier] of [['template-angle', 'angle', 1], ['template-size', 'scale', 0.01]]) {
   $(id).oninput = () => {
