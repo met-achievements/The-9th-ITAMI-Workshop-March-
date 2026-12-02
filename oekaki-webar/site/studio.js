@@ -11,15 +11,17 @@ import {
   saveStaffToken,
 } from './upload.js?v=5';
 import { drawTemplate, drawingTemplates } from './drawing-templates.js';
+import { TemplateComposition, templateLimit } from './template-composition.js';
 import { readReceipt, saveReceipt } from './receipt.js?v=4';
 import { retryPendingRounds } from './event-ranking.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('sheet');
 const ctx = canvas.getContext('2d', { willReadFrequently: true });
+const composition = new TemplateComposition(canvas, $('template-selection'));
 const settings = $('settings');
 const history = [];
-let selectedTemplate = '';
+let drag = null, transformControl = null;
 const colors = [
   ['ink', 'すみ色'],
   ['coral', 'あか'],
@@ -100,6 +102,9 @@ function say(message) {
   $('feedback').textContent = message;
 }
 function refresh() {
+  if (!composition.items.length && tool === 'move') pickTool('pen');
+  composition.render(tool === 'move');
+  refreshTemplates();
   const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
   hasInk = false;
   for (let i = 3; i < pixels.length; i += 4) {
@@ -114,19 +119,42 @@ function refresh() {
   $('download').disabled = !hasInk || busy;
 }
 function remember() {
-  history.push({ pixels: ctx.getImageData(0, 0, canvas.width, canvas.height), template: selectedTemplate });
+  history.push(composition.snapshot());
   if (history.length > 8) history.shift();
+  transformControl = null;
   upload = null;
   say('');
 }
 function pickTool(name) {
   tool = name;
-  for (const id of ['pen', 'bucket', 'eraser']) $(id).setAttribute('aria-pressed', id === name);
+  for (const id of ['pen', 'bucket', 'eraser', 'move']) $(id).setAttribute('aria-pressed', id === name);
+  canvas.dataset.tool = name;
+  composition.render(tool === 'move');
+}
+function refreshTemplates() {
+  const count = composition.items.length;
+  $('choose-template').textContent = `テンプレートを追加（${count} / ${templateLimit}）`;
+  $('template-help').textContent = count >= templateLimit
+    ? '3つまで追加できます。別のものを追加するときは、選んだテンプレートを削除してね。'
+    : `あと${templateLimit - count}つ追加できます。今の絵はそのまま残ります。同じ形も選べます。`;
+  for (const button of $('template-options').children) button.disabled = count >= templateLimit;
+  $('template-controls').hidden = !count;
+  const select = $('active-template');
+  if ([...select.options].map((option) => option.value).join() !== composition.items.map((item) => item.id).join()) {
+    select.replaceChildren(...composition.items.map((item, index) => new Option(`${index + 1}. ${item.name}`, item.id)));
+  }
+  select.value = composition.activeId ?? '';
+  const active = composition.active;
+  if (!active) return;
+  $('template-angle').value = active.angle;
+  $('angle-value').textContent = `${active.angle}°`;
+  $('template-size').value = Math.round(active.scale * 100);
+  $('size-value').textContent = `${Math.round(active.scale * 100)}%`;
 }
 const templateDialog = $('templates');
 $('choose-template').onclick = () => {
   if (busy || pointer !== null) return;
-  $('template-help').hidden = !hasInk;
+  refreshTemplates();
   templateDialog.showModal();
 };
 $('close-templates').onclick = () => templateDialog.close();
@@ -140,18 +168,45 @@ for (const template of drawingTemplates) {
   drawTemplate(preview, template);
   button.append(preview, template.name);
   button.onclick = () => {
-    if (busy || pointer !== null) return;
+    if (busy || pointer !== null || composition.items.length >= templateLimit) return;
     remember();
-    selectedTemplate = template.name;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    drawTemplate(canvas, template);
+    composition.add(template);
     templateDialog.close();
     refresh();
     drawingActivity();
   };
   $('template-options').append(button);
 }
-for (const id of ['pen', 'bucket', 'eraser']) $(id).onclick = () => pickTool(id);
+for (const id of ['pen', 'bucket', 'eraser', 'move']) $(id).onclick = () => {
+  if (!busy && pointer === null) pickTool(id);
+};
+$('active-template').onchange = (event) => {
+  if (busy || pointer !== null) return;
+  composition.activeId = event.target.value;
+  refresh();
+};
+$('remove-template').onclick = () => {
+  if (busy || pointer !== null || !composition.active) return;
+  remember();
+  composition.removeActive();
+  refresh();
+};
+for (const [id, property, multiplier] of [['template-angle', 'angle', 1], ['template-size', 'scale', 0.01]]) {
+  $(id).oninput = () => {
+    const item = composition.active;
+    if (busy || pointer !== null || !item) return;
+    const value = Number($(id).value) * multiplier;
+    if (item[property] === value) return;
+    if (transformControl !== id) {
+      remember();
+      transformControl = id;
+    }
+    item[property] = value;
+    refresh();
+    drawingActivity();
+  };
+  $(id).onchange = $(id).onblur = () => { transformControl = null; };
+}
 for (const [name, label] of colors) {
   const button = document.createElement('button');
   button.type = 'button';
@@ -176,23 +231,48 @@ function point(event) {
   ];
 }
 function stroke(from, to) {
-  ctx.save();
-  ctx.globalCompositeOperation = tool === 'eraser' ? 'destination-out' : 'source-over';
-  ctx.lineWidth = Number($('width').value);
-  ctx.lineJoin = ctx.lineCap = 'round';
-  ctx.strokeStyle = ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.moveTo(...from);
-  ctx.lineTo(...to);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(...to, ctx.lineWidth / 2, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
+  const width = Number($('width').value);
+  function segment(target, start, end) {
+    const ctx = target.canvas.getContext('2d');
+    if (target.item) {
+      start = composition.localPoint(target.item, start);
+      end = composition.localPoint(target.item, end);
+    }
+    ctx.save();
+    ctx.globalCompositeOperation = tool === 'eraser' ? 'destination-out' : 'source-over';
+    ctx.lineWidth = width / (target.item?.scale ?? 1);
+    ctx.lineJoin = ctx.lineCap = 'round';
+    ctx.strokeStyle = ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(...start);
+    ctx.lineTo(...end);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(...end, ctx.lineWidth / 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  if (tool === 'eraser') {
+    segment({ canvas: composition.base }, from, to);
+    for (const item of composition.items) segment({ canvas: item.surface, item }, from, to);
+  } else {
+    // Split long strokes so drawing can cross between a template and the rest of the paper.
+    const steps = Math.max(1, Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / Math.max(2, width / 4)));
+    let previous = from;
+    for (let step = 1; step <= steps; step++) {
+      const next = [from[0] + (to[0] - from[0]) * step / steps, from[1] + (to[1] - from[1]) * step / steps];
+      segment(composition.paintTarget(next), previous, next);
+      previous = next;
+    }
+  }
+  composition.render();
 }
-function fillAt([px, py]) {
-  const w = canvas.width,
-    h = canvas.height;
+function fillAt(point) {
+  const target = composition.paintTarget(point);
+  const [px, py] = target.item ? composition.localPoint(target.item, point) : point;
+  const ctx = target.canvas.getContext('2d', { willReadFrequently: true });
+  const w = target.canvas.width,
+    h = target.canvas.height;
   const start =
     Math.min(h - 1, Math.max(0, Math.floor(py))) * w + Math.min(w - 1, Math.max(0, Math.floor(px)));
   const frame = ctx.getImageData(0, 0, w, h),
@@ -232,14 +312,26 @@ function fillAt([px, py]) {
 canvas.onpointerdown = (event) => {
   if (busy || pointer !== null || event.button !== 0) return;
   event.preventDefault();
+  const here = point(event);
+  if (tool === 'move') {
+    const item = composition.hit(here, true);
+    if (!item) return;
+    composition.activeId = item.id;
+    pointer = event.pointerId;
+    canvas.setPointerCapture(pointer);
+    canvas.dataset.dragging = 'true';
+    drag = { item, start: here, x: item.x, y: item.y, moved: false };
+    refresh();
+    return;
+  }
   if (tool === 'bucket') {
-    fillAt(point(event));
+    fillAt(here);
     return;
   }
   remember();
   pointer = event.pointerId;
   canvas.setPointerCapture(pointer);
-  lastPoint = point(event);
+  lastPoint = here;
   stroke(lastPoint, lastPoint);
   if (tool !== 'eraser' || hasInk) drawingActivity();
   $('hint').hidden = true;
@@ -247,21 +339,43 @@ canvas.onpointerdown = (event) => {
 canvas.onpointermove = (event) => {
   if (pointer !== event.pointerId) return;
   const next = point(event);
+  if (drag) {
+    if (!drag.moved && (next[0] !== drag.start[0] || next[1] !== drag.start[1])) {
+      remember();
+      drag.moved = true;
+    }
+    composition.move(drag.item, drag.x + next[0] - drag.start[0], drag.y + next[1] - drag.start[1]);
+    composition.render(true);
+    return;
+  }
   stroke(lastPoint, next);
   lastPoint = next;
 };
 function finishStroke(event) {
   if (pointer !== event.pointerId) return;
   pointer = null;
+  if (drag?.moved) drawingActivity();
+  drag = null;
+  delete canvas.dataset.dragging;
   refresh();
 }
 canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = finishStroke;
+canvas.onkeydown = (event) => {
+  if (busy || pointer !== null || tool !== 'move' || !composition.active || event.altKey || event.ctrlKey || event.metaKey) return;
+  const direction = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
+  if (!direction) return;
+  event.preventDefault();
+  remember();
+  const item = composition.active, step = event.shiftKey ? 20 : 5;
+  composition.move(item, item.x + direction[0] * step, item.y + direction[1] * step);
+  refresh();
+  drawingActivity();
+};
 $('undo').onclick = () => {
+  if (busy || pointer !== null) return;
   const previous = history.pop();
-  if (previous) {
-    ctx.putImageData(previous.pixels, 0, 0);
-    selectedTemplate = previous.template;
-  }
+  if (previous) composition.restore(previous);
+  transformControl = null;
   upload = null;
   refresh();
 };
@@ -276,14 +390,9 @@ $('import').onchange = async (event) => {
     const image = new Image();
     image.src = url;
     await image.decode();
-    if (busy) return;
+    if (busy || pointer !== null) return;
     remember();
-    selectedTemplate = '';
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    const scale = Math.min(canvas.width / image.width, canvas.height / image.height);
-    const w = image.width * scale,
-      h = image.height * scale;
-    ctx.drawImage(image, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
+    composition.importImage(image);
     refresh();
     if (hasInk) drawingActivity();
   } catch (error) {
@@ -482,7 +591,7 @@ $('send').onclick = async () => {
     if (currentToken() !== token)
       throw new Error('端末の接続が変わりました。もう一度「完成」を押してください。');
     const id = await submitDrawing(token, upload, owner, lease.slot);
-    saveReceipt(id, selectedTemplate, canvas);
+    saveReceipt(id, composition.name, canvas);
     showReceipt(id);
   } catch (error) {
     say(

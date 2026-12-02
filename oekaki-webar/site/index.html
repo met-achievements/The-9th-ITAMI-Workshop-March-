@@ -10,7 +10,7 @@
       content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'none'; form-action 'none'"
     />
     <title>おえかき立体工房</title>
-    <link rel="stylesheet" href="style.css?v=12" />
+    <link rel="stylesheet" href="style.css?v=13" />
   </head>
   <body>
     <header class="bar">
@@ -24,21 +24,35 @@
       <section id="studio">
         <div class="intro">
           <h1>絵を描いて、<em>立体にしよう。</em></h1>
-          <p>動物や好きなものを、ひとつ大きく描いてみてね。</p>
+          <p>好きな絵を描こう。テンプレートも3つまで組み合わせられるよ。</p>
           <p id="card-status" role="status">端末設定を済ませると、描き始めにカード番号が決まります。</p>
         </div>
         <div class="workbench">
           <div class="canvas-frame">
             <div class="paper">
-              <canvas id="sheet" width="768" height="768" aria-label="お絵かきキャンバス"></canvas>
+              <canvas id="sheet" width="768" height="768" tabindex="0" aria-label="お絵かきキャンバス" aria-describedby="move-help"></canvas>
+              <canvas id="template-selection" width="768" height="768" aria-hidden="true"></canvas>
               <div id="hint" aria-hidden="true">ゆびやペンで描いてね</div>
             </div>
           </div>
           <fieldset id="tools" class="toolbox">
             <legend class="sr">お絵かき道具</legend>
             <button type="button" id="choose-template" aria-haspopup="dialog" aria-controls="templates">
-              テンプレートを選ぶ
+              テンプレートを追加（0 / 3）
             </button>
+            <div id="template-controls" class="template-controls" hidden>
+              <label class="group-title" for="active-template">動かすテンプレート</label>
+              <select id="active-template"></select>
+              <div class="template-actions">
+                <button type="button" id="move" aria-pressed="false">いどう</button>
+                <button type="button" id="remove-template">選んだものを削除</button>
+              </div>
+              <p id="move-help" class="small">「いどう」で絵をドラッグしてね。キャンバスを選ぶと矢印キーでも動かせるよ。</p>
+              <label class="group-title" for="template-angle">角度 <output id="angle-value" for="template-angle">0°</output></label>
+              <input type="range" id="template-angle" min="-180" max="180" step="1" value="0" />
+              <label class="group-title" for="template-size">大きさ <output id="size-value" for="template-size">55%</output></label>
+              <input type="range" id="template-size" min="20" max="100" step="1" value="55" />
+            </div>
             <div>
               <h2>色を選ぶ</h2>
               <div id="palette" class="palette" role="group" aria-label="ペンの色"></div>
@@ -85,11 +99,11 @@
     </main>
     <dialog id="templates" aria-labelledby="template-title">
       <div class="template-heading">
-        <h2 id="template-title">テンプレートを選ぶ</h2>
+        <h2 id="template-title">テンプレートを追加</h2>
         <button type="button" id="close-templates">閉じる</button>
       </div>
-      <p id="template-help" class="small" hidden>
-        選ぶと今の絵が置き換わります。「ひとつ戻す」で元の絵に戻れます。
+      <p id="template-help" class="small" role="status">
+        同じキャンバスに3つまで追加できます。今の絵はそのまま残ります。
       </p>
       <div id="template-options" class="template-options"></div>
     </dialog>
@@ -130,6 +144,6 @@
         </div>
       </form>
     </dialog>
-    <script src="studio.js?v=13" type="module"></script>
+    <script src="studio.js?v=14" type="module"></script>
   </body>
 </html>

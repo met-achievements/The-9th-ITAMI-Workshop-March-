@@ -197,6 +197,19 @@ canvas#sheet {
   touch-action: none;
   cursor: crosshair;
 }
+#template-selection {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+canvas#sheet[data-tool='move'] {
+  cursor: grab;
+}
+canvas#sheet[data-dragging='true'] {
+  cursor: grabbing;
+}
 #hint {
   position: absolute;
   inset: 0;
@@ -223,6 +236,47 @@ canvas#sheet {
   grid-column: 1 / -1;
   background: #edf5ee;
   color: var(--green);
+}
+.template-controls {
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f5f9f5;
+}
+.template-controls .group-title {
+  margin-bottom: 0.3rem;
+}
+.template-controls output {
+  float: right;
+  color: var(--green);
+  font-variant-numeric: tabular-nums;
+}
+.template-controls input[type='range'] {
+  display: block;
+  width: 100%;
+  min-height: 32px;
+  margin: 0 0 0.45rem;
+  accent-color: var(--green);
+}
+.template-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.55rem;
+}
+.template-actions button {
+  flex: 1;
+  padding: 0.45rem;
+  font-size: 0.85rem;
+}
+#move[aria-pressed='true'] {
+  background: var(--light);
+  border-color: #73a890;
+}
+#move-help {
+  margin: 0.5rem 0 0.75rem;
 }
 .palette {
   display: grid;
