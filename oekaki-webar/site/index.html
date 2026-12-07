@@ -13,7 +13,7 @@
     <link rel="stylesheet" href="style.css?v=15" />
     <link rel="stylesheet" href="./ui-theme.css?v=2" />
     <link rel="stylesheet" href="./studio-tools.css?v=1" />
-    <link rel="stylesheet" href="./studio-flow.css?v=2" />
+    <link rel="stylesheet" href="./studio-flow.css?v=3" />
   </head>
   <body>
     <header class="bar">
@@ -32,7 +32,11 @@
           <button type="button" id="start-workshop" class="primary">スタート</button>
         </div>
         <div class="welcome-art" aria-hidden="true">
-          <img class="welcome-snowman" src="./branding/drawing-to-snowman.svg" alt="" />
+          <div class="welcome-transformation">
+            <div class="welcome-sketch"><img src="./branding/promo-star-drawing.png" alt="" /></div>
+            <svg class="welcome-conversion" viewBox="0 0 100 60" fill="none"><path d="M8 45Q44 9 87 26m-10-13 12 13-16 4" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <img class="welcome-sculpture" src="./branding/promo-star-3d.png" alt="" />
+          </div>
           <p class="welcome-art-caption">描いた絵が、立体に。</p>
         </div>
       </section>
@@ -40,7 +44,7 @@
         <div class="instructions-heading"><p class="welcome-kicker">つくり方は、かんたん。</p><h1 id="instructions-title" tabindex="-1">あそびかた</h1><p>好きなものを描いて、立体にしてみよう。</p></div>
         <ol class="instruction-steps">
           <li><div class="instruction-art" aria-hidden="true"><svg viewBox="0 0 160 120" fill="none"><rect x="34" y="10" width="92" height="100" rx="8" fill="white" stroke="currentColor" stroke-width="3"/><circle cx="80" cy="81" r="22" fill="#d8f2fd" stroke="currentColor" stroke-width="3"/><circle cx="80" cy="48" r="16" fill="#d8f2fd" stroke="currentColor" stroke-width="3"/><path d="M63 35h34M69 34V22h22v12M69 64h23" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><path d="m117 22 9-9 10 10-9 9-19 29-10 4 3-11Z" fill="#254fdc" stroke="white" stroke-width="3"/></svg></div><h2>好きな絵を描こう</h2><p>ゆびやペンで、自由にお絵かき。<br />テンプレートも3つまで使えるよ。</p></li>
-          <li><div class="instruction-art" aria-hidden="true"><svg viewBox="0 0 160 120" fill="none"><rect x="19" y="24" width="122" height="73" rx="18" fill="#254fdc"/><path d="m62 62 13 13 26-29" stroke="white" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="m128 11 5-8m16 21 8-2m-12 75 7 7" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></div><h2>完成ボタンを押そう</h2><p>描けたら「完成！ 立体にする」。<br />同じ番号のカードを受け取ってね。</p></li>
+          <li><div class="instruction-art" aria-hidden="true"><svg viewBox="0 0 160 120" fill="none"><rect x="19" y="24" width="122" height="73" rx="18" fill="#254fdc"/><path d="m62 62 13 13 26-29" stroke="white" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="m128 11 5-8m16 21 8-2m-12 75 7 7" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></div><h2>完成ボタンを押そう</h2><p>絵は自動で保存され、<br />そのまま立体づくりが始まるよ。</p></li>
           <li><div class="instruction-art" aria-hidden="true"><svg viewBox="0 0 160 120" fill="none"><path d="M32 21v78h96V21" fill="white" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="56" cy="81" r="15" fill="#e5f78a" stroke="currentColor" stroke-width="3"/><circle cx="90" cy="81" r="15" fill="#d8f2fd" stroke="currentColor" stroke-width="3"/><rect x="105" y="60" width="14" height="28" rx="3" fill="#f9d0aa" stroke="currentColor" stroke-width="3"/><circle cx="76" cy="32" r="13" fill="#d8f2fd" stroke="currentColor" stroke-width="3"/><path d="M76 49v9m-4-4 4 4 4-4" stroke="#254fdc" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div><h2>クリスマス工房で遊ぼう</h2><p>立体になるのを待つ間は、<br />飾りをくっつけるゲームで遊ぼう。</p></li>
           <li><div class="instruction-art" aria-hidden="true"><svg viewBox="0 0 160 120" fill="none"><path d="m80 14 38 22v43l-38 23-38-23V36Z" fill="#e5f78a" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="m42 36 38 23 38-23M80 59v43" stroke="currentColor" stroke-width="3"/><path d="M30 82C6 107 57 119 112 108m0 0-8-8m8 8-9 7" stroke="#254fdc" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div><h2>立体になった絵を見よう</h2><p>できあがったら、指でくるくる。<br />カードのQRからARでも見られるよ。</p></li>
         </ol>
@@ -106,12 +110,9 @@
             <button type="button" id="choose-template" aria-haspopup="dialog" aria-controls="templates">
               テンプレートを追加（0 / 3）
             </button>
-            <div class="file-tools">
-              <button id="download" type="button" class="text-button">絵を保存</button>
-            </div>
             <div class="finish">
               <button id="send" type="button" class="primary" disabled>完成！ 立体にする</button>
-              <p>絵はひとり1枚です。完成を押すと、絵と3D作品が公開されます。</p>
+              <p>押すと絵が自動で保存され、立体づくりが始まります。</p>
             </div>
           </div>
           <div id="template-controls" class="template-controls" hidden>
@@ -156,7 +157,7 @@
         <p class="overline">あなたのカード番号</p>
         <strong id="assigned" class="big-number"></strong>
         <h1>絵を受けつけました。</h1>
-        <p>同じ番号のカードを受け取ってね。立体ができたら、カードのQRからARで見られます。</p>
+        <p>絵は保存できています。同じ番号のカードを受け取ってね。立体ができたら、カードのQRからARで見られます。</p>
         <p class="receipt-wait-note">立体になるのを待つ間は、「クリスマス工房」で遊ぼう。</p>
         <div class="actions">
           <a id="view-link" class="button primary">作品を開く</a>
@@ -211,6 +212,6 @@
         </div>
       </form>
     </dialog>
-    <script src="studio.js?v=19" type="module"></script>
+    <script src="studio.js?v=20" type="module"></script>
   </body>
 </html>

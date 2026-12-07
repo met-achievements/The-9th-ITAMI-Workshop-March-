@@ -130,7 +130,6 @@ function refresh() {
   $('hint').hidden = hasInk;
   $('send').disabled = !hasInk || busy || Boolean(submittedCard);
   $('undo').disabled = !history.length;
-  $('download').disabled = !hasInk || busy;
   syncBrushControls();
 }
 function remember() {
@@ -552,14 +551,6 @@ function png() {
     ),
   );
 }
-$('download').onclick = async () => {
-  const url = URL.createObjectURL(await png());
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = (lease?.slot || preferred || 'drawing') + '.png';
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
-};
 const slotSelect = $('slot');
 for (const id of slotIds) slotSelect.add(new Option(id + '番', id));
 let inventoryRequest = 0;

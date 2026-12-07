@@ -35,6 +35,7 @@ const server = http.createServer((request, response) => {
       assert.equal(await page.locator('#start').isVisible(), true);
       assert.equal(await page.locator('#studio').isVisible(), false);
       assert.equal(await page.locator('input[type="file"]').count(), 0);
+      assert.equal(await page.locator('#download').count(), 0);
       await page.locator('#start-workshop').click();
       assert.equal(await page.locator('#instructions').isVisible(), true);
       assert.equal(await page.locator('.instruction-steps li').count(), 4);
@@ -264,10 +265,6 @@ const server = http.createServer((request, response) => {
 
       // Export includes the composition and excludes selection guides.
       const composed = await image();
-      const downloadPromise = page.waitForEvent('download');
-      await page.locator('#download').click();
-      const downloaded = fs.readFileSync(await (await downloadPromise).path()).toString('base64');
-      assert.equal('data:image/png;base64,' + downloaded, composed);
       const overlayHasInk = await page.locator('#template-selection').evaluate((canvas) =>
         canvas.getContext('2d').getImageData(0, 0, 768, 768).data.some((value) => value));
       assert.equal(overlayHasInk, true);
@@ -326,10 +323,6 @@ const server = http.createServer((request, response) => {
       await page.locator('#undo').click();
       assert.equal(await image(), inFront, 'Undo restores both stacking order and visible artwork');
       assert.equal(await page.locator('#active-template').inputValue(), ids[0]);
-      const orderedDownloadPromise = page.waitForEvent('download');
-      await page.locator('#download').click();
-      const orderedPng = fs.readFileSync(await (await orderedDownloadPromise).path()).toString('base64');
-      assert.equal('data:image/png;base64,' + orderedPng, inFront, 'PNG export must preserve stacking order');
 
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
       if (output) {
@@ -343,7 +336,7 @@ const server = http.createServer((request, response) => {
       }
       assert.deepEqual(errors, []);
       console.log(JSON.stringify({ width, additions: 3, drag: true, rotation: true, paintedTransforms: true,
-        undo: true, png: true, preservedTools: true, stackingOrder: true, errors }));
+        undo: true, preservedTools: true, stackingOrder: true, errors }));
       await page.close();
     }
   } finally {
