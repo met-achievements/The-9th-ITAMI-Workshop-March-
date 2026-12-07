@@ -81,6 +81,38 @@ const server = http.createServer((request, response) => {
         await page.locator('.template-option').nth(index).click();
         assert.equal(await page.locator('#templates').evaluate((dialog) => dialog.open), false);
       }
+      async function chooseTool(id) {
+        await page.locator('#' + id).click();
+        if (id === 'pen' || id === 'eraser') await page.locator('#close-brush-picker').click();
+      }
+      async function chooseColor(name) {
+        await page.locator('#open-color').click();
+        await page.locator(`.swatch[data-name="${name}"]`).click();
+        assert.equal(await page.locator('#brush-picker').evaluate((dialog) => dialog.open), false);
+      }
+
+      // Selecting a stroke sample closes the sheet and changes actual drawing thickness.
+      await page.locator('#pen').click();
+      await page.locator('.brush-preset[data-width="6"]').click();
+      assert.equal(await page.locator('#brush-picker').evaluate((dialog) => dialog.open), false);
+      await stroke(65, 90, 100, 0);
+      assert.equal((await pixel(100, 90))[3], 255);
+      assert.equal((await pixel(100, 95))[3], 0);
+      const thinStroke = await image();
+      await page.locator('#pen').click();
+      await page.locator('.brush-preset[data-width="36"]').click();
+      await stroke(65, 160, 100, 0);
+      assert.equal((await pixel(100, 176))[3], 255);
+      assert.equal((await pixel(100, 181))[3], 0);
+      await page.locator('#undo').click();
+      assert.equal(await image(), thinStroke);
+      await page.locator('#undo').click();
+      await page.locator('#pen').click();
+      await page.keyboard.press('Escape');
+      await page.locator('#brush-picker').waitFor({ state: 'hidden' });
+      assert.equal(await page.locator('#pen').evaluate((button) => document.activeElement === button), true);
+      await page.locator('#pen').click();
+      await page.locator('.brush-preset[data-width="17"]').click();
 
       // An existing drawing survives additions, and the drawing tool stays selected.
       await stroke(45, 45, 50, 0);
@@ -93,16 +125,16 @@ const server = http.createServer((request, response) => {
       assert.equal(await page.locator('#layer-order button:disabled').count(), 4, 'A single template has no stacking changes');
 
       // Bucket, pen and eraser edit the template; its colors survive transforms.
-      await page.locator('.swatch[data-name="coral"]').click();
+      await chooseColor('coral');
       await page.locator('#bucket').click();
       await click(246, 445);
       assert.deepEqual(await pixel(246, 445), [239, 102, 93, 255]);
       assert.equal((await pixel(20, 600))[3], 0, 'Bucket must stay inside the outline');
-      await page.locator('.swatch[data-name="sky"]').click();
-      await page.locator('#pen').click();
+      await chooseColor('sky');
+      await chooseTool('pen');
       await stroke(246, 445, 25, 0);
       assert.deepEqual(await pixel(246, 445), [81, 169, 222, 255]);
-      await page.locator('#eraser').click();
+      await chooseTool('eraser');
       await click(246, 445);
       assert.equal((await pixel(246, 445))[3], 0);
       await page.locator('#undo').click();
@@ -124,15 +156,15 @@ const server = http.createServer((request, response) => {
       assert.equal((await pixel(246, 445))[3], 0);
       await page.locator('#undo').click();
       assert.equal(await image(), transformed, 'Undo restores position and painted pixels');
-      await page.locator('.swatch[data-name="violet"]').click();
-      await page.locator('#pen').click();
+      await chooseColor('violet');
+      await chooseTool('pen');
       await stroke(246, 445, 10, 0);
       assert.deepEqual(await pixel(246, 445), [152, 132, 203, 255], 'Painting also works after rotation and scaling');
       await page.locator('#undo').click();
       assert.equal(await image(), transformed);
       await stroke(10, 445, 500, 0);
       for (const x of [40, 246, 490]) assert.deepEqual(await pixel(x, 445), [152, 132, 203, 255], 'Strokes cross template boundaries');
-      await page.locator('#eraser').click();
+      await chooseTool('eraser');
       await stroke(10, 445, 500, 0);
       for (const x of [40, 246, 490]) assert.equal((await pixel(x, 445))[3], 0, 'Eraser crosses template boundaries');
       await page.locator('#undo').click();
@@ -172,7 +204,7 @@ const server = http.createServer((request, response) => {
       await page.locator('#bucket').click();
       await add();
       assert.deepEqual(await pressed(), ['bucket']);
-      await page.locator('#eraser').click();
+      await chooseTool('eraser');
       await add(1);
       assert.deepEqual(await pressed(), ['eraser']);
       assert.equal(await page.locator('#active-template option').count(), 3);
@@ -249,7 +281,7 @@ const server = http.createServer((request, response) => {
       const paints = ['coral', 'sky', 'violet'];
       for (let i = 0; i < 3; i++) {
         await add();
-        await page.locator(`.swatch[data-name="${paints[i]}"]`).click();
+        await chooseColor(paints[i]);
         await page.locator('#bucket').click();
         await click(...centers[i]);
       }

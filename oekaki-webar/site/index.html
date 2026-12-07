@@ -12,6 +12,7 @@
     <title>おえかき立体工房</title>
     <link rel="stylesheet" href="style.css?v=15" />
     <link rel="stylesheet" href="./ui-theme.css?v=2" />
+    <link rel="stylesheet" href="./studio-tools.css?v=1" />
   </head>
   <body>
     <header class="bar">
@@ -28,14 +29,16 @@
           <p>好きな絵を描こう。テンプレートも3つまで組み合わせられるよ。</p>
           <p id="card-status" role="status">端末設定を済ませると、描き始めにカード番号が決まります。</p>
         </div>
-        <div class="workbench">
+        <fieldset id="tools" class="workbench studio-workbench">
+          <legend class="sr">お絵かき道具とキャンバス</legend>
           <div class="canvas-frame">
             <div class="canvas-modes" role="group" aria-label="キャンバスの使い方">
               <button type="button" id="draw-mode" aria-pressed="true"><span aria-hidden="true">✎</span> 描く・ぬる</button>
               <button type="button" id="move" aria-pressed="false" disabled><span aria-hidden="true">✥</span> 絵を動かす</button>
             </div>
             <p id="canvas-guide" class="canvas-guide" role="status">テンプレートを追加したら「絵を動かす」で並べよう。</p>
-            <div class="paper">
+            <div class="drawing-stage">
+              <div class="paper">
               <canvas id="sheet" width="768" height="768" tabindex="0" aria-label="お絵かきキャンバス" aria-describedby="move-help"></canvas>
               <canvas id="template-selection" width="768" height="768" aria-hidden="true"></canvas>
               <div id="transform-handles" hidden>
@@ -46,6 +49,28 @@
                 <button type="button" id="rotate-handle" class="transform-handle rotate-handle" aria-label="丸をドラッグして角度を変える" title="ドラッグで角度を変える"><span aria-hidden="true">↻</span><span class="handle-caption" aria-hidden="true">回す</span></button>
               </div>
               <div id="hint" aria-hidden="true">ゆびやペンで描いてね</div>
+              </div>
+              <nav class="studio-tool-rail" aria-label="お絵かきの道具">
+                <button type="button" id="pen" class="studio-tool" aria-label="ペンを選ぶ" aria-pressed="true" aria-haspopup="dialog" aria-controls="brush-picker" aria-expanded="false">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 16 12-12 4 4L8 20l-5 1 1-5Z"/><path d="m13 7 4 4M4 16l4 4"/></svg><span>ペン</span>
+                </button>
+                <button type="button" id="bucket" class="studio-tool" aria-label="ぬりつぶし" aria-pressed="false">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 10 7-7 8 8-7 7-8-8ZM8 2l6 6M4 10h14M3 21h12"/><path d="M20 14s-2 3-2 4a2 2 0 0 0 4 0c0-1-2-4-2-4Z"/></svg><span>ぬる</span>
+                </button>
+                <button type="button" id="eraser" class="studio-tool" aria-label="消しゴムを選ぶ" aria-pressed="false" aria-haspopup="dialog" aria-controls="brush-picker" aria-expanded="false">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 14 10-10 8 8-8 8H9l-6-6ZM8 9l8 8M13 20h9"/></svg><span>消しゴム</span>
+                </button>
+                <button type="button" id="undo" class="studio-tool" aria-label="ひとつ戻す" disabled>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 4-5 5 5 5M3 9h11a6 6 0 0 1 0 12h-3"/></svg><span>戻す</span>
+                </button>
+                <button type="button" id="open-color" class="studio-tool studio-color-tool" aria-label="ペンの色を選ぶ" aria-haspopup="dialog" aria-controls="brush-picker" aria-expanded="false"><span id="current-color" class="current-color" aria-hidden="true"></span><span>色</span></button>
+              </nav>
+            </div>
+            <div class="studio-width">
+              <label class="group-title" id="width-label" for="width">ペンの太さ</label>
+              <output id="width-value" for="width">17 px</output>
+              <div class="range-row"><span class="dot-small" aria-hidden="true"></span><input type="range" id="width" min="3" max="65" value="17" /><span class="dot-large" aria-hidden="true"></span></div>
+              <p id="current-brush" class="current-brush" aria-live="polite">ペン · 17 px</p>
             </div>
             <div id="gesture-guide" class="gesture-guide" hidden aria-label="テンプレートの動かし方">
               <span><b aria-hidden="true">✥</b> 絵をつかんで移動</span>
@@ -53,12 +78,20 @@
               <span><b aria-hidden="true">↻</b> 丸で角度</span>
             </div>
           </div>
-          <fieldset id="tools" class="toolbox">
-            <legend class="sr">お絵かき道具</legend>
+          <div class="studio-actions">
             <button type="button" id="choose-template" aria-haspopup="dialog" aria-controls="templates">
               テンプレートを追加（0 / 3）
             </button>
-            <div id="template-controls" class="template-controls" hidden>
+            <div class="file-tools">
+              <label class="file-label">PNGを開く<input id="import" type="file" accept="image/png" /></label>
+              <button id="download" type="button" class="text-button">PNGを保存</button>
+            </div>
+            <div class="finish">
+              <button id="send" type="button" class="primary" disabled>完成！ 立体にする</button>
+              <p>絵はひとり1枚です。完成を押すと、絵と3D作品が公開されます。</p>
+            </div>
+          </div>
+          <div id="template-controls" class="template-controls" hidden>
               <label class="group-title" for="active-template">選んでいるテンプレート</label>
               <select id="active-template"></select>
               <div class="layer-section">
@@ -82,38 +115,18 @@
                 <label class="group-title" for="template-size">大きさ <output id="size-value" for="template-size">55%</output></label>
                 <input type="range" id="template-size" min="20" max="100" step="1" value="55" />
               </details>
+          </div>
+          <dialog id="brush-picker" class="brush-picker" aria-labelledby="brush-title">
+            <div class="brush-heading"><h2 id="brush-title">ペンを選ぶ</h2><button type="button" id="close-brush-picker" class="text-button">閉じる</button></div>
+            <div id="brush-options" class="brush-options" role="group" aria-label="線の太さの見本">
+              <button type="button" class="brush-preset" data-width="6" aria-pressed="false"><span class="brush-preset-label"><strong data-preset-label>細ペン</strong><small>6 px</small></span><canvas width="240" height="64" aria-hidden="true"></canvas></button>
+              <button type="button" class="brush-preset" data-width="17" aria-pressed="true"><span class="brush-preset-label"><strong data-preset-label>ふつう</strong><small>17 px</small></span><canvas width="240" height="64" aria-hidden="true"></canvas></button>
+              <button type="button" class="brush-preset" data-width="36" aria-pressed="false"><span class="brush-preset-label"><strong data-preset-label>太ペン</strong><small>36 px</small></span><canvas width="240" height="64" aria-hidden="true"></canvas></button>
             </div>
-            <div>
-              <h2>色を選ぶ</h2>
-              <div id="palette" class="palette" role="group" aria-label="ペンの色"></div>
-            </div>
-            <div>
-              <label class="group-title" for="width">ペンの太さ</label>
-              <div class="range-row">
-                <span class="dot-small" aria-hidden="true"></span
-                ><input type="range" id="width" min="3" max="65" value="17" /><span
-                  class="dot-large"
-                  aria-hidden="true"
-                ></span>
-              </div>
-            </div>
-            <div class="tool-grid">
-              <button type="button" id="pen" aria-pressed="true">ペン</button
-              ><button type="button" id="bucket" aria-pressed="false">ぬりつぶし</button
-              ><button type="button" id="eraser" aria-pressed="false">消しゴム</button
-              ><button type="button" id="undo" disabled>ひとつ戻す</button>
-            </div>
-            <div class="file-tools">
-              <label class="file-label"
-                >PNGを開く<input id="import" type="file" accept="image/png" /></label
-              ><button id="download" type="button" class="text-button">PNGを保存</button>
-            </div>
-            <div class="finish">
-              <button id="send" type="button" class="primary" disabled>完成！ 立体にする</button>
-              <p>絵はひとり1枚です。完成を押すと、絵と3D作品が公開されます。</p>
-            </div>
-          </fieldset>
-        </div>
+            <h3 class="group-title">色を選ぶ</h3>
+            <div id="palette" class="palette" role="group" aria-label="ペンの色"></div>
+          </dialog>
+        </fieldset>
         <p id="feedback" class="feedback" aria-live="polite"></p>
       </section>
       <section id="receipt" hidden class="receipt">
@@ -174,6 +187,6 @@
         </div>
       </form>
     </dialog>
-    <script src="studio.js?v=16" type="module"></script>
+    <script src="studio.js?v=17" type="module"></script>
   </body>
 </html>
