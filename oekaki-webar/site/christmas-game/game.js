@@ -47,6 +47,7 @@ const board = byId("board");
 const nextCanvas = byId("next-piece");
 const context = board.getContext("2d");
 const boardArt = document.createElement("canvas");
+const boardTheme = readBoardTheme();
 const scoreNumber = byId("score");
 const scoreGain = byId("score-gain");
 const nameField = byId("player-name");
@@ -647,26 +648,43 @@ function drawMergeGlints() {
   }
 }
 
+function readBoardTheme() {
+  const style = getComputedStyle(document.documentElement);
+  const color = (name, fallback) => style.getPropertyValue("--board-" + name).trim() || fallback;
+  return {
+    skyTop: color("sky-top", "#d5f5e7"),
+    skyBottom: color("sky-bottom", "#a9dccd"),
+    trayTop: color("tray-top", "#fcfff4"),
+    trayBottom: color("tray-bottom", "#e3f5e9"),
+    snow: color("snow", "#fffef2"),
+    snowShade: color("snow-shade", "#a3d2bf55"),
+    edge: color("edge", "#5a9f8c"),
+    edgeLight: color("edge-light", "#b5e7d0"),
+    limit: color("limit", "#b45263"),
+    guide: color("guide", "#4d8e7b80"),
+  };
+}
+
 function drawBoardArt() {
   boardArt.width = board.width;
   boardArt.height = board.height;
   const ctx = boardArt.getContext("2d");
   ctx.setTransform(2, 0, 0, 2, 0, 0);
   const mint = ctx.createLinearGradient(0, 0, 0, HEIGHT);
-  mint.addColorStop(0, "#d5f5e7");
-  mint.addColorStop(1, "#a9dccd");
+  mint.addColorStop(0, boardTheme.skyTop);
+  mint.addColorStop(1, boardTheme.skyBottom);
   ctx.fillStyle = mint;
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
   const tray = ctx.createLinearGradient(0, LIMIT, 0, FLOOR);
-  tray.addColorStop(0, "#fcfff4");
-  tray.addColorStop(1, "#e3f5e9");
+  tray.addColorStop(0, boardTheme.trayTop);
+  tray.addColorStop(1, boardTheme.trayBottom);
   ctx.fillStyle = tray;
   ctx.fillRect(LEFT, LIMIT, RIGHT - LEFT, FLOOR - LIMIT);
   for (let index = 0; index < 27; index += 1) {
     const x = 6 + ((index * 137) % 389);
     const y = 14 + ((index * 53) % 470);
-    circle(ctx, x, y, index % 4 ? 1.4 : 2.5, y < LIMIT ? "#fffef2" : "#a3d2bf55");
+    circle(ctx, x, y, index % 4 ? 1.4 : 2.5, y < LIMIT ? boardTheme.snow : boardTheme.snowShade);
   }
 
   ctx.beginPath();
@@ -674,12 +692,12 @@ function drawBoardArt() {
   ctx.lineTo(LEFT - 4, FLOOR + 5);
   ctx.lineTo(RIGHT + 4, FLOOR + 5);
   ctx.lineTo(RIGHT + 4, LIMIT - 4);
-  ctx.strokeStyle = "#5a9f8c";
+  ctx.strokeStyle = boardTheme.edge;
   ctx.lineWidth = 8;
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
   ctx.stroke();
-  ctx.strokeStyle = "#b5e7d0";
+  ctx.strokeStyle = boardTheme.edgeLight;
   ctx.lineWidth = 2;
   ctx.stroke();
 
@@ -687,7 +705,7 @@ function drawBoardArt() {
   ctx.setLineDash([5, 6]);
   ctx.moveTo(LEFT + 5, LIMIT);
   ctx.lineTo(RIGHT - 5, LIMIT);
-  ctx.strokeStyle = "#b45263";
+  ctx.strokeStyle = boardTheme.limit;
   ctx.lineWidth = 1.7;
   ctx.stroke();
   ctx.setLineDash([]);
@@ -702,7 +720,7 @@ function drawBoard() {
     context.beginPath();
     context.moveTo(x, LIMIT);
     context.lineTo(x, FLOOR);
-    context.strokeStyle = "#4d8e7b80";
+    context.strokeStyle = boardTheme.guide;
     context.lineWidth = 1.25;
     context.stroke();
     paintPiece(context, current, x, dropHeight(current), pieces[current].radius, { alpha: cooldown > 0 ? 0.42 : 1 });
