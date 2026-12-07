@@ -32,6 +32,15 @@ const server = http.createServer((request, response) => {
       const errors = [];
       page.on('pageerror', (error) => errors.push(error.message));
       await page.goto(process.env.TEMPLATE_TEST_URL || `http://127.0.0.1:${server.address().port}`, { waitUntil: 'networkidle' });
+      assert.equal(await page.locator('#start').isVisible(), true);
+      assert.equal(await page.locator('#studio').isVisible(), false);
+      await page.locator('#start-workshop').click();
+      assert.equal(await page.locator('#instructions').isVisible(), true);
+      await page.locator('#instructions-back').click();
+      assert.equal(await page.locator('#start').isVisible(), true);
+      await page.locator('#start-workshop').click();
+      await page.locator('#begin-drawing').click();
+      assert.equal(await page.locator('#studio').isVisible(), true);
       const sheet = page.locator('#sheet');
       const image = () => sheet.evaluate((canvas) => canvas.toDataURL());
       const pressed = () => page.locator('[aria-pressed="true"]').evaluateAll((buttons) => buttons.map((b) => b.id).filter((id) => ['pen', 'bucket', 'eraser', 'move'].includes(id)));
@@ -99,6 +108,11 @@ const server = http.createServer((request, response) => {
       assert.equal((await pixel(100, 90))[3], 255);
       assert.equal((await pixel(100, 95))[3], 0);
       const thinStroke = await image();
+      await page.locator('#show-instructions').click();
+      assert.equal(await page.locator('#instructions').isVisible(), true);
+      assert.equal(await page.locator('#instructions-back').textContent(), 'お絵かきに戻る');
+      await page.locator('#instructions-back').click();
+      assert.equal(await image(), thinStroke, 'Reviewing instructions preserves the drawing');
       await page.locator('#pen').click();
       await page.locator('.brush-preset[data-width="36"]').click();
       await stroke(65, 160, 100, 0);
@@ -277,6 +291,8 @@ const server = http.createServer((request, response) => {
 
       // Stack three differently painted templates to verify visible front/back changes.
       await page.reload({ waitUntil: 'networkidle' });
+      await page.locator('#start-workshop').click();
+      await page.locator('#begin-drawing').click();
       const centers = [[0.32 * 768, 0.58 * 768], [0.70 * 768, 0.58 * 768], [0.50 * 768, 0.28 * 768]];
       const paints = ['coral', 'sky', 'violet'];
       for (let i = 0; i < 3; i++) {

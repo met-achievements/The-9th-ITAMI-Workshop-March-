@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ja" data-concept="b" data-surface="studio">
+<html lang="ja" data-concept="b" data-surface="studio" data-phase="start">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="style.css?v=15" />
     <link rel="stylesheet" href="./ui-theme.css?v=2" />
     <link rel="stylesheet" href="./studio-tools.css?v=1" />
+    <link rel="stylesheet" href="./studio-flow.css?v=1" />
   </head>
   <body>
     <header class="bar">
@@ -23,11 +24,33 @@
       </nav>
     </header>
     <main class="wrap">
-      <section id="studio">
-        <div class="intro">
-          <h1>絵を描いて、<em>立体にしよう。</em></h1>
-          <p>好きな絵を描こう。テンプレートも3つまで組み合わせられるよ。</p>
+      <section id="start" class="welcome-screen" aria-labelledby="welcome-title">
+        <div class="welcome-copy">
+          <p class="welcome-kicker">お絵かきから、じぶんだけの作品へ。</p>
+          <h1 id="welcome-title" tabindex="-1">絵を描いて、<em>立体にしよう。</em></h1>
+          <p class="welcome-description">ゆびやペンで描いた絵が、<br />くるっと回せる立体になるよ。</p>
+          <button type="button" id="start-workshop" class="primary">スタート</button>
+        </div>
+        <div class="welcome-art" aria-hidden="true">
+          <div class="welcome-paper"><img src="./branding/workshop-logo.svg?v=3" alt="" /><svg viewBox="0 0 240 240" fill="none"><path d="M120 37 143 91 202 96 157 135 171 194 120 163 69 194 83 135 38 96 97 91Z" fill="#e5f78a" stroke="#152d76" stroke-width="6" stroke-linejoin="round"/><path d="M100 119v6m40-6v6m-34 18q14 13 28 0" stroke="#152d76" stroke-width="6" stroke-linecap="round"/></svg><span>どんな作品になるかな？</span></div>
+          <span class="welcome-spark spark-one">✦</span><span class="welcome-spark spark-two">✧</span>
+        </div>
+      </section>
+      <section id="instructions" class="instructions-screen" hidden aria-labelledby="instructions-title">
+        <div class="instructions-heading"><p class="welcome-kicker">つくり方は、かんたん。</p><h1 id="instructions-title" tabindex="-1">あそびかた</h1><p>好きなものを描いて、立体にしてみよう。</p></div>
+        <ol class="instruction-steps">
+          <li><div class="instruction-art" aria-hidden="true"><svg viewBox="0 0 160 120" fill="none"><rect x="34" y="14" width="92" height="94" rx="8" fill="white" stroke="currentColor" stroke-width="3"/><path d="m80 32 10 23 25 2-19 17 6 25-22-13-22 13 6-25-19-17 25-2Z" fill="#e5f78a" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="m117 22 9-9 10 10-9 9-19 29-10 4 3-11Z" fill="#254fdc" stroke="white" stroke-width="3"/></svg></div><h2>好きな絵を描こう</h2><p>ゆびやペンで、自由にお絵かき。<br />テンプレートも3つまで使えるよ。</p></li>
+          <li><div class="instruction-art" aria-hidden="true"><svg viewBox="0 0 160 120" fill="none"><rect x="19" y="24" width="122" height="73" rx="18" fill="#254fdc"/><path d="m62 62 13 13 26-29" stroke="white" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="m128 11 5-8m16 21 8-2m-12 75 7 7" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></div><h2>完成ボタンを押そう</h2><p>描けたら「完成！ 立体にする」。<br />同じ番号のカードを受け取ってね。</p></li>
+          <li><div class="instruction-art" aria-hidden="true"><svg viewBox="0 0 160 120" fill="none"><path d="m80 14 38 22v43l-38 23-38-23V36Z" fill="#e5f78a" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="m42 36 38 23 38-23M80 59v43" stroke="currentColor" stroke-width="3"/><path d="M30 82C6 107 57 119 112 108m0 0-8-8m8 8-9 7" stroke="#254fdc" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div><h2>立体になった絵を見よう</h2><p>できあがったら、指でくるくる。<br />待っている間はゲームで遊べるよ。</p></li>
+        </ol>
+        <p class="instructions-note">絵はひとり1枚。完成すると、絵と立体作品が公開されます。</p>
+        <div class="instructions-actions"><button type="button" id="instructions-back" class="text-button">スタートに戻る</button><button type="button" id="begin-drawing" class="primary">描きはじめる</button></div>
+      </section>
+      <section id="studio" hidden aria-labelledby="studio-title">
+        <div class="studio-heading">
+          <h1 id="studio-title" tabindex="-1">お絵かきしよう</h1>
           <p id="card-status" role="status">端末設定を済ませると、描き始めにカード番号が決まります。</p>
+          <button type="button" id="show-instructions" class="text-button">あそびかた</button>
         </div>
         <fieldset id="tools" class="workbench studio-workbench">
           <legend class="sr">お絵かき道具とキャンバス</legend>
@@ -187,6 +210,6 @@
         </div>
       </form>
     </dialog>
-    <script src="studio.js?v=17" type="module"></script>
+    <script src="studio.js?v=18" type="module"></script>
   </body>
 </html>

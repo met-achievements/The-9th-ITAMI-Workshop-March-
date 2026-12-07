@@ -14,6 +14,7 @@ import { drawTemplate, drawingTemplates } from './drawing-templates.js';
 import { TemplateComposition, templateLimit } from './template-composition.js?v=3';
 import { readReceipt, saveReceipt } from './receipt.js?v=4';
 import { retryPendingRounds } from './event-ranking.js';
+import { showWorkshopPhase } from './studio-flow.js?v=1';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('sheet');
@@ -732,8 +733,7 @@ function showReceipt(id) {
   const viewer = 'v/?id=' + id + '&view=3d';
   $('view-link').href = viewer;
   $('wait-game-link').href = viewer + '&play=1';
-  $('studio').hidden = true;
-  $('receipt').hidden = false;
+  showWorkshopPhase('receipt', { focus: false });
   $('setup').disabled = true;
   $('view-link').focus();
 }
