@@ -1,21 +1,23 @@
 <!doctype html>
-<html lang="ja">
+<html lang="ja" data-concept="b" data-surface="game">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#fff4dc">
+  <meta name="theme-color" content="#f0f0ff">
   <title>クリスマス工房</title>
   <link rel="stylesheet" href="game.css">
   <script src="vendor/matter.min.js" defer></script>
   <script src="decorations.js?v=3" defer></script>
   <script src="tutorial.js?v=3" defer></script>
   <script src="nickname.js" defer></script>
-  <script type="module" src="game.js?v=3"></script>
+  <script type="module" src="game.js?v=4"></script>
+  <link rel="stylesheet" href="../ui-theme.css?v=2" />
+  <link rel="icon" type="image/png" href="../branding/christmas-workshop-mark-v1.png">
 </head>
 <body>
   <header class="site-header">
     <div class="header-inner">
-      <span class="brand"><span class="brand-icon" aria-hidden="true">✦</span> クリスマス工房</span>
+      <span class="brand"><img class="game-brand-logo" src="../branding/christmas-workshop-logo-v2.png" width="216" height="72" alt="クリスマス工房"></span>
       <div class="header-actions">
         <div id="session-clock" class="session-clock" role="timer" aria-labelledby="clock-label" hidden>
           <span id="clock-label">残り時間</span><strong id="time-remaining">3:00</strong>
