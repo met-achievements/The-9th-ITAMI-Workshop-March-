@@ -20,6 +20,7 @@ const canvas = $('sheet');
 const ctx = canvas.getContext('2d', { willReadFrequently: true });
 const composition = new TemplateComposition(canvas, $('template-selection'));
 const settings = $('settings');
+const brushPicker = $('brush-picker');
 const history = [];
 let drag = null, transformControl = null, drawingTool = 'pen';
 const colors = [
@@ -129,6 +130,7 @@ function refresh() {
   $('send').disabled = !hasInk || busy || Boolean(submittedCard);
   $('undo').disabled = !history.length;
   $('download').disabled = !hasInk || busy;
+  syncBrushControls();
 }
 function remember() {
   history.push(composition.snapshot());
@@ -144,8 +146,69 @@ function pickTool(name) {
   $('draw-mode').setAttribute('aria-pressed', name !== 'move');
   canvas.dataset.tool = name;
   refreshGuide();
+  syncBrushControls();
   render();
 }
+function syncBrushControls() {
+  const width = Number($('width').value);
+  const erasing = tool === 'eraser';
+  $('width-value').textContent = width + ' px';
+  $('width-label').textContent = erasing ? '消しゴムの太さ' : 'ペンの太さ';
+  $('current-brush').textContent = tool === 'move' ? '絵を動かす'
+    : tool === 'bucket' ? 'ぬりつぶし' : (erasing ? '消しゴム' : 'ペン') + ' · ' + width + ' px';
+  $('current-color').style.backgroundColor = color || '#342d2d';
+  $('brush-title').textContent = erasing ? '消しゴムの太さを選ぶ' : 'ペンを選ぶ';
+  $('pen').setAttribute('aria-expanded', brushPicker.open && tool === 'pen');
+  $('eraser').setAttribute('aria-expanded', brushPicker.open && erasing);
+  $('open-color').setAttribute('aria-expanded', brushPicker.open);
+  const white = color?.replace(/\s/g, '') === 'rgb(255,255,255)';
+  for (const [index, button] of [...$('brush-options').children].entries()) {
+    const size = Number(button.dataset.width);
+    button.setAttribute('aria-pressed', size === width);
+    button.querySelector('[data-preset-label]').textContent = (erasing
+      ? ['小さめ', 'ふつう', '大きめ'] : ['細ペン', 'ふつう', '太ペン'])[index];
+    const preview = button.querySelector('canvas'), paint = preview.getContext('2d');
+    paint.clearRect(0, 0, preview.width, preview.height);
+    if (white && !erasing) {
+      paint.fillStyle = '#dce4ff';
+      paint.fillRect(0, 0, preview.width, preview.height);
+    }
+    paint.strokeStyle = erasing ? '#7d88ae' : color || '#342d2d';
+    paint.lineWidth = size;
+    paint.lineCap = paint.lineJoin = 'round';
+    paint.beginPath();
+    paint.moveTo(20, 43);
+    paint.bezierCurveTo(63, 3, 88, 65, 130, 31);
+    paint.bezierCurveTo(168, 0, 184, 48, 220, 20);
+    paint.stroke();
+  }
+}
+function openBrushPicker() {
+  if (busy || pointer !== null || brushPicker.open) return;
+  brushPicker.showModal();
+  syncBrushControls();
+  ($('brush-options').querySelector('[aria-pressed="true"]') || $('close-brush-picker')).focus({ preventScroll: true });
+}
+function closeBrushPicker() {
+  if (brushPicker.open) brushPicker.close();
+  syncBrushControls();
+}
+$('close-brush-picker').onclick = closeBrushPicker;
+brushPicker.addEventListener('close', syncBrushControls);
+brushPicker.addEventListener('click', (event) => {
+  if (event.target !== brushPicker) return;
+  const rect = brushPicker.getBoundingClientRect();
+  if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom)
+    closeBrushPicker();
+});
+$('open-color').onclick = openBrushPicker;
+$('width').addEventListener('input', syncBrushControls);
+for (const button of $('brush-options').children) button.onclick = () => {
+  if (busy || pointer !== null) return;
+  $('width').value = button.dataset.width;
+  if (tool !== 'eraser') pickTool('pen');
+  closeBrushPicker();
+};
 function refreshGuide() {
   const count = composition.items.length;
   $('gesture-guide').hidden = !count;
@@ -209,7 +272,10 @@ for (const template of drawingTemplates) {
   $('template-options').append(button);
 }
 for (const id of ['pen', 'bucket', 'eraser', 'move']) $(id).onclick = () => {
-  if (!busy && pointer === null) pickTool(id);
+  if (busy || pointer !== null) return;
+  pickTool(id);
+  if (id === 'pen' || id === 'eraser') openBrushPicker();
+  else closeBrushPicker();
 };
 $('draw-mode').onclick = () => {
   if (!busy && pointer === null) pickTool(drawingTool);
@@ -262,6 +328,7 @@ for (const [name, label] of colors) {
     for (const item of $('palette').children) item.setAttribute('aria-pressed', item === button);
     color = getComputedStyle(button).backgroundColor;
     if (tool === 'eraser') pickTool('pen');
+    closeBrushPicker();
   };
   $('palette').append(button);
 }
