@@ -22,7 +22,7 @@
 [data-surface='studio'] .welcome-sketch img {position: absolute; width: 140%; max-width: none; left: -20%; top: -20%;}
 [data-surface='studio'] .welcome-conversion {position: absolute; z-index: 1; width: 20%; left: 37%; top: 25%; color: var(--accent);}
 [data-surface='studio'] .welcome-sculpture {position: absolute; width: 69%; right: -5%; top: 2%; filter: drop-shadow(0 14px 6px #152d7626);}
-[data-surface='studio'] .welcome-art-caption {display: inline-block; margin: 0; padding: 8px 18px; border-radius: 100px; background: white; font-size: 1rem; font-weight: 700;}
+[data-surface='studio'] .welcome-art-caption {position: relative; z-index: 2; display: inline-block; margin: 0; padding: 8px 18px; border-radius: 100px; background: white; font-size: 1rem; font-weight: 700;}
 [data-surface='studio'] .instructions-screen {max-width: 1100px; margin: 0 auto;}
 [data-surface='studio'] .instructions-heading {text-align: center; margin-bottom: 24px;}
 [data-surface='studio'] .instructions-heading .welcome-kicker {margin-bottom: 8px;}
