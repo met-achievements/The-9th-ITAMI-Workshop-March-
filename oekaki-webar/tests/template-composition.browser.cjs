@@ -34,8 +34,11 @@ const server = http.createServer((request, response) => {
       await page.goto(process.env.TEMPLATE_TEST_URL || `http://127.0.0.1:${server.address().port}`, { waitUntil: 'networkidle' });
       assert.equal(await page.locator('#start').isVisible(), true);
       assert.equal(await page.locator('#studio').isVisible(), false);
+      assert.equal(await page.locator('input[type="file"]').count(), 0);
       await page.locator('#start-workshop').click();
       assert.equal(await page.locator('#instructions').isVisible(), true);
+      assert.equal(await page.locator('.instruction-steps li').count(), 4);
+      assert.equal(await page.locator('.instruction-steps li').nth(2).locator('h2').textContent(), 'クリスマス工房で遊ぼう');
       await page.locator('#instructions-back').click();
       assert.equal(await page.locator('#start').isVisible(), true);
       await page.locator('#start-workshop').click();
@@ -278,16 +281,6 @@ const server = http.createServer((request, response) => {
       await page.locator('#remove-template').click();
       await add(0);
       assert.equal(await page.locator('#active-template option').count(), 3);
-
-      // PNG import replaces the composition and can be undone as one action.
-      const beforeImport = await image();
-      await page.locator('#import').setInputFiles({ name: 'drawing.png', mimeType: 'image/png',
-        buffer: Buffer.from(composed.split(',')[1], 'base64') });
-      await page.waitForFunction(() => document.querySelector('#template-controls').hidden);
-      assert.equal(await page.locator('#active-template option').count(), 0);
-      await page.locator('#undo').click();
-      assert.equal(await page.locator('#active-template option').count(), 3);
-      assert.equal(await image(), beforeImport);
 
       // Stack three differently painted templates to verify visible front/back changes.
       await page.reload({ waitUntil: 'networkidle' });

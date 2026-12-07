@@ -544,28 +544,6 @@ $('undo').onclick = () => {
   upload = null;
   refresh();
 };
-$('import').onchange = async (event) => {
-  const file = event.target.files[0];
-  event.target.value = '';
-  if (!file) return;
-  const url = URL.createObjectURL(file);
-  try {
-    if (file.type !== 'image/png' || file.size > 15_000_000)
-      throw new Error('15MB以下のPNGを選んでください。');
-    const image = new Image();
-    image.src = url;
-    await image.decode();
-    if (busy || pointer !== null) return;
-    remember();
-    composition.importImage(image);
-    refresh();
-    if (hasInk) drawingActivity();
-  } catch (error) {
-    say(error.message);
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-};
 function png() {
   return new Promise((resolve, reject) =>
     canvas.toBlob(
