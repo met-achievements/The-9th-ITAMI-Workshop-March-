@@ -105,4 +105,18 @@ test('two stations reserve, switch, expire, and submit cards against competing c
   assert.equal((await reserve('E')).slot, '05');
   await releaseCard('key', 'D');
   assert.equal((await reserve('F')).slot, '06');
+
+  // A reset removes the PNG; the printed card can then be issued to the next visitor.
+  const resetFiles = { ...trees.get(commits.get(head).tree) };
+  delete resetFiles['oekaki-webar/assets/' + first.slot + '/drawing.png'];
+  const resetTree = hash(JSON.stringify(resetFiles));
+  trees.set(resetTree, resetFiles);
+  commits.set('reset', { tree: resetTree, parents: [head] });
+  head = 'reset';
+  assert.equal((await cardInventory('key')).used.has(first.slot), false);
+  assert.equal((await reserve('next-visitor', first.slot)).slot, first.slot);
+  const nextDrawing = await prepareUpload(new Blob(['next visitor drawing']));
+  assert.equal(await submitDrawing('key', nextDrawing, 'next-visitor', first.slot), first.slot);
+  assert.equal((await cardInventory('key')).used.get(first.slot), nextDrawing.sha);
+  await assert.rejects(submitDrawing('key', drawing, 'A', first.slot), /使用できません/);
 });

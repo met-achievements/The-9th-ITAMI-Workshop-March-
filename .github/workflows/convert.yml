@@ -116,22 +116,10 @@ jobs:
       - name: Mark any unfinished drawings for staff attention
         if: failure() && steps.scan.outputs.pending == 'true'
         run: python scripts/convert.py mark-failures assets
-      - name: Save results beside the submitted drawings
+      - name: Save current results and reset deleted drawings, keeping QR markers
         if: '!cancelled() && steps.scan.outcome == ''success'''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git add -- assets/
-          if [[ -n "$(git ls-files -- drawings/)" ]]; then git add --update -- drawings/; fi
-          if git diff --cached --quiet; then exit 0; fi
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m 'Save generated models in their numbered asset folders'
           gh auth setup-git
-          for attempt in 1 2 3 4 5; do
-            git fetch --quiet origin main
-            git rebase origin/main
-            if git push origin HEAD:refs/heads/main; then exit 0; fi
-            sleep "$attempt"
-          done
-          exit 1
+          python scripts/save_results.py

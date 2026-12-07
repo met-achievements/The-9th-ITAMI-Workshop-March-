@@ -63,6 +63,14 @@ TripoSRのRGBは画像のsRGB値なので、glTFの頂点カラーに渡す前�
 
 たとえば04番を作るには、[assets/04](assets/04) に `drawing.png` をアップロードします。店頭のお絵かき画面もこの形式で送信します。管理者が同じフォルダの `drawing.png` を差し替えると、その番号を再変換します。旧形式の `oekaki-webar/drawings/04.png` に届いた絵も、04番に元絵がなければ自動で移します。
 
+## 作品をリセットする
+
+たとえば01番を空き番号に戻すには、[assets/01](assets/01) の **`drawing.png` だけを削除し、mainにコミット**します。ローカルで削除した場合は、コミットをGitHubへ送信（push）してください。
+
+自動処理が同じ番号の `01.glb` と `status.json`、送信済みの受付記録を削除します。`marker.png`・`marker.svg`・`pattern.patt` は残るので、印刷済みのQRカードをそのまま再利用できます。ほかの番号の作品や、描画中の端末の番号予約は消しません。公開の更新後、作品ページは絵を待つ状態に戻り、次の絵を送ると同じQRで新しい作品を見られます。
+
+複数の番号をリセットするときは、それぞれの `drawing.png` をまとめて削除します。フォルダごと消すとQR画像も消えるため、削除するのは元絵だけにしてください。旧形式の `drawings/01.png` がある場合は、それも削除します。変換中に元絵を消しても、古い変換結果で作品が復活しないよう、保存直前に最新の元絵を確認します。
+
 ## 変換と公開
 
 - [Drawings to 3D](https://github.com/met-achievements/The-9th-ITAMI-Workshop-March-/actions/workflows/convert.yml) は `main` の工房フォルダのPNGを確認し、内容が新しくなった番号だけを `ubuntu-24.04` で処理します。入力画像のSHA-256と処理結果を記録し、色付きメッシュを元絵と同じフォルダに自動コミットします。01番の出力は `oekaki-webar/assets/01/01.glb` です。
