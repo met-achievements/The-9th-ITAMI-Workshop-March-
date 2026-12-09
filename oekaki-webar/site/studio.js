@@ -15,7 +15,7 @@ import { TemplateComposition, templateLimit } from './template-composition.js?v=
 import { readReceipt, saveReceipt } from './receipt.js?v=4';
 import { retryPendingRounds } from './event-ranking.js';
 import { showWorkshopPhase } from './studio-flow.js?v=1';
-import { createDrawingTimeGuide } from './drawing-time-guide.js?v=1';
+import { createDrawingTimeGuide } from './drawing-time-guide.js?v=2';
 
 export const drawingTimeGuide = createDrawingTimeGuide();
 

@@ -14,7 +14,7 @@
     <link rel="stylesheet" href="./ui-theme.css?v=2" />
     <link rel="stylesheet" href="./studio-tools.css?v=1" />
     <link rel="stylesheet" href="./studio-flow.css?v=4" />
-    <link rel="stylesheet" href="./drawing-time-guide.css?v=2" />
+    <link rel="stylesheet" href="./drawing-time-guide.css?v=3" />
   </head>
   <body>
     <header class="bar">
@@ -56,8 +56,8 @@
         <div class="studio-heading">
           <h1 id="studio-title" tabindex="-1">お絵かきしよう</h1>
           <p id="card-status" role="status">端末設定を済ませると、描き始めにカード番号が決まります。</p>
-          <div id="drawing-time-guide" class="drawing-time-guide" aria-label="お絵かき時間のめやす">
-            <svg class="drawing-hourglass" viewBox="0 0 120 160" role="img" aria-label="砂が落ちたら、仕上げのめやす">
+          <div id="drawing-time-guide" class="drawing-time-guide" aria-label="お絵描き時間の目安">
+            <svg class="drawing-hourglass" viewBox="0 0 120 160" role="img" aria-label="砂が落ちたら、仕上げの目安">
               <defs>
                 <clipPath id="guide-top-chamber"><path d="M31 33H89C89 54 78 64 64 75Q60 78 56 75C42 64 31 54 31 33Z" /></clipPath>
                 <clipPath id="guide-bottom-chamber"><path d="M56 85Q60 82 64 85C78 96 89 106 89 127H31C31 106 42 96 56 85Z" /></clipPath>
@@ -70,7 +70,7 @@
               <rect x="17" y="18" width="86" height="16" rx="8" fill="#3262e8" stroke="#142f77" stroke-width="8" />
               <rect x="17" y="130" width="86" height="16" rx="8" fill="#3262e8" stroke="#142f77" stroke-width="8" />
             </svg>
-            <span>時間の<br />めやす</span>
+            <span>時間の<br />目安</span>
           </div>
           <button type="button" id="show-instructions" class="text-button">あそびかた</button>
         </div>
@@ -128,7 +128,7 @@
               テンプレートを追加（0 / 3）
             </button>
             <div id="drawing-time-note" class="drawing-time-note" data-ready="false" role="status" aria-live="polite" aria-atomic="true">
-              <p id="drawing-time-title">お絵かきのめやす</p>
+              <p id="drawing-time-title">お絵描き時間の目安</p>
               <p id="drawing-time-copy">砂が落ちたら、仕上げの時間だよ。</p>
             </div>
             <div class="finish">
@@ -233,6 +233,6 @@
         </div>
       </form>
     </dialog>
-    <script src="studio.js?v=21" type="module"></script>
+    <script src="studio.js?v=22" type="module"></script>
   </body>
 </html>

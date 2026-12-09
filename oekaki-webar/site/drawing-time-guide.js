@@ -46,7 +46,7 @@ export function createDrawingTimeGuide(doc = document) {
     host.dataset.ready = String(ready);
     if (note.dataset.ready !== String(ready)) {
       note.dataset.ready = String(ready);
-      title.textContent = ready ? 'そろそろ仕上げよう' : 'お絵かきのめやす';
+      title.textContent = ready ? 'そろそろ仕上げよう' : 'お絵描き時間の目安';
       copy.textContent = ready ? 'まだ描き足しても大丈夫だよ。' : '砂が落ちたら、仕上げの時間だよ。';
     }
   }
