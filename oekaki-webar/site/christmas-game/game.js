@@ -1,4 +1,5 @@
 import { makeDrawingPiece } from "./cutout.js";
+import { randomDropLevel } from "./difficulty.js";
 
 const WIDTH = 400;
 const HEIGHT = 500;
@@ -10,9 +11,7 @@ const STEP = 1 / 120;
 const ROUND_COUNTDOWN_SECONDS = 3;
 const ROUND_START_BANNER_DURATION = 650;
 const ROUND_START_DURATION = ROUND_COUNTDOWN_SECONDS * 1000 + ROUND_START_BANNER_DURATION;
-const ROUND_DURATION = 180;
 const DEMO_GENERATION_DURATION = 180;
-const DROPPABLE = 4;
 const TREE_BONUS = 100;
 const PLAY_RANKING_LIMIT = 5;
 const RANKING_NEIGHBORS = 3;
@@ -52,8 +51,6 @@ const scoreNumber = byId("score");
 const scoreGain = byId("score-gain");
 const nameField = byId("player-name");
 const nicknameError = byId("nickname-error");
-const sessionClock = byId("session-clock");
-const timeRemaining = byId("time-remaining");
 const roundStartCue = byId("round-start");
 const roundStartLabel = byId("round-start-label");
 const generationProgress = byId("progress");
@@ -78,8 +75,6 @@ let name = "";
 let mode = "intro";
 let generationCompletesAt = 0;
 let roundStartsAt = 0;
-let roundEndsAt = 0;
-let displayedSeconds = ROUND_DURATION;
 let ready = false;
 let generationFailed = false;
 let bodies = [];
@@ -318,10 +313,6 @@ function showScoreGain(points) {
   ], { duration: 630 });
 }
 
-function randomPiece() {
-  return Math.floor(Math.random() * DROPPABLE);
-}
-
 function setRoundStartLabel(secondsLeft) {
   const counting = secondsLeft > 0;
   const label = counting ? String(secondsLeft) : "ゲームスタート！";
@@ -333,15 +324,13 @@ function setRoundStartLabel(secondsLeft) {
 function startRound(now = performance.now()) {
   mode = "starting";
   roundStartsAt = now + ROUND_START_DURATION;
-  roundEndsAt = roundStartsAt + ROUND_DURATION * 1000;
-  setRoundClock(ROUND_DURATION);
   Matter.Composite.remove(engine.world, bodies);
   mergeQueue.length = 0;
   bodies = [];
   effects = [];
   score = 0;
-  current = drawingCard ? 1 : randomPiece();
-  next = randomPiece();
+  current = drawingCard ? 1 : randomDropLevel(0);
+  next = randomDropLevel(0);
   aim = WIDTH / 2;
   cooldown = 0;
   pendingTime = 0;
@@ -362,8 +351,7 @@ function showRoundResult() {
   const entries = rankedScores();
   const position = ownPlacement(entries);
   const personalRank = entries.find(isPlayer)?.rank ?? Infinity;
-  byId("round-title").textContent = lastRoundEnd === "timeout" ? "タイムアップ！"
-    : lastRoundEnd === "return" ? "今回はここまで！"
+  byId("round-title").textContent = lastRoundEnd === "return" ? "今回はここまで！"
     : ready ? "作品ができました！"
       : generationFailed ? "立体化を確認してください" : "箱がいっぱい！";
   byId("round-score").textContent = `${format.format(score)} 点`;
@@ -383,8 +371,6 @@ function endRound(reason = "overflow") {
   if (mode !== "playing") return;
   lastRoundEnd = reason;
   mode = generationFinished() ? "complete" : "between";
-  roundEndsAt = 0;
-  setRoundClock(generationFinished() ? 0 : ROUND_DURATION);
   effects = [];
   clearScoreFeedback();
   recordScore();
@@ -414,19 +400,9 @@ function finishGeneration(state = "ready") {
   if (mode === "between") {
     const focusWasOnRetry = document.activeElement === byId("retry");
     mode = "complete";
-    setRoundClock(0);
     showRoundResult();
     if (focusWasOnRetry) byId("show-results").focus({ preventScroll: true });
   }
-}
-
-function setRoundClock(secondsLeft) {
-  if (secondsLeft === displayedSeconds) return;
-  displayedSeconds = secondsLeft;
-  const minutes = Math.floor(secondsLeft / 60);
-  const seconds = String(secondsLeft % 60).padStart(2, "0");
-  timeRemaining.textContent = `${minutes}:${seconds}`;
-  sessionClock.setAttribute("data-ending", String(secondsLeft <= 15));
 }
 
 function updateSessionTime(now) {
@@ -445,13 +421,6 @@ function updateSessionTime(now) {
     }
     mode = "playing";
     roundStartCue.hidden = true;
-  }
-  if (mode !== "playing") return;
-  const secondsLeft = Math.max(0, Math.ceil((roundEndsAt - now) / 1000));
-  setRoundClock(secondsLeft);
-  if (secondsLeft === 0) {
-    endRound("timeout");
-    drawBoard();
   }
 }
 
@@ -531,11 +500,12 @@ async function useGameDrawing(drawing) {
 }
 
 function drop() {
-  updateSessionTime(performance.now());
+  const now = performance.now();
+  updateSessionTime(now);
   if (mode !== "playing" || cooldown > 0 || leaderboard.open || workDialog.open) return;
   addPiece(body(current, boundedAim(aim, current), dropHeight(current), { x: 0, y: 1.25 }));
   current = next;
-  next = randomPiece();
+  next = randomDropLevel(now - roundStartsAt);
   cooldown = 0.32;
   updateNextPiece();
 }
@@ -800,7 +770,6 @@ byId("begin-game").addEventListener("click", () => {
   byId("game-screen").hidden = false;
   const now = performance.now();
   if (!inWaitingViewer) generationCompletesAt = now + DEMO_GENERATION_DURATION * 1000;
-  sessionClock.hidden = false;
   byId("status-title").textContent = "立体化中";
   startRound(now);
 });
@@ -980,7 +949,6 @@ if (inWaitingViewer) {
       if (mode === "starting") {
         mode = "rules";
         roundStartCue.hidden = true;
-        sessionClock.hidden = true;
         byId("game-screen").hidden = true;
         byId("rules-screen").hidden = false;
       }
