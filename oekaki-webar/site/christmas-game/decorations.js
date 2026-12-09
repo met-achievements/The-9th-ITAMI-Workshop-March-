@@ -25,26 +25,26 @@ const starTips = starCentre.map((point, index) =>
 // Points are shared by the canvas artwork and the convex parts of the rigid body.
 const pieces = [
   {
-    name: "星のチャーム", radius: 18, light: "#ffdc77", points: 0,
+    name: "星のチャーム", radius: 18 * 1.02, light: "#ffdc77", points: 0,
     parts: [starCentre, ...starTips].map((points) => ({ points, color: "#f3b94f" })),
     outline: [{ points: starOutline, color: "#f3b94f" }]
   },
   {
-    name: "丸いオーナメント", radius: 23, light: "#ff9e90", points: 3,
+    name: "丸いオーナメント", radius: 23 * 1.04, light: "#ff9e90", points: 3,
     parts: [
       { points: block(-6, -24, 6, -13), color: "#efd089" },
       { points: ellipsePoints(0, 3, 20, 19), color: "#cc424b" }
     ]
   },
   {
-    name: "スノードーム", radius: 30, light: "#bce0e3", points: 8,
+    name: "スノードーム", radius: 30 * 1.06, light: "#bce0e3", points: 8,
     parts: [
       { points: [[-22, 11], [-22, 3], [-19, -8], [-13, -17], [-6, -22], [6, -22], [13, -17], [19, -8], [22, 3], [22, 11]], color: "#b7dde0" },
       { points: [[-19, 9], [19, 9], [23, 21], [-23, 21]], color: "#b27150" }
     ]
   },
   {
-    name: "プレゼント箱", radius: 38, light: "#ee9e8b", points: 15,
+    name: "プレゼント箱", radius: 38 * 1.07, light: "#ee9e8b", points: 15,
     parts: [
       { points: [[-3, -11], [-17, -18], [-13, -24], [-7, -22], [0, -12]], color: "#f6cb76" },
       { points: [[0, -12], [7, -22], [13, -24], [17, -18], [3, -11]], color: "#f6cb76" },
@@ -53,7 +53,7 @@ const pieces = [
     ]
   },
   {
-    name: "雪だるま", radius: 47, light: "#e0e9d8", points: 25,
+    name: "雪だるま", radius: 47 * 1.08, light: "#e0e9d8", points: 25,
     parts: [
       { points: ellipsePoints(0, 9, 20, 15), color: "#edebd7" },
       { points: [[10, -2], [16, 1], [20, 10], [14, 11], [8, 4]], color: "#b7424a" },
@@ -63,7 +63,7 @@ const pieces = [
     ]
   },
   {
-    name: "サンタのそり", radius: 59, light: "#e68859", points: 40,
+    name: "サンタのそり", radius: 59 * 1.09, light: "#e68859", points: 40,
     parts: [
       { points: block(-16, -18, -2, -4), color: "#eac579" },
       { points: block(-3, -21, 9, -4), color: "#74a176" },
@@ -76,7 +76,7 @@ const pieces = [
     ]
   },
   {
-    name: "クリスマスツリー", radius: 74, light: "#a0c183", points: 65,
+    name: "クリスマスツリー", radius: 74 * 1.10, light: "#a0c183", points: 65,
     parts: [
       { points: block(-5, 15, 5, 25), color: "#965c39" },
       { points: [[0, -10], [24, 18], [-24, 18]], color: "#387658" },

@@ -7,10 +7,10 @@
   <title>クリスマス工房</title>
   <link rel="stylesheet" href="game.css">
   <script src="vendor/matter.min.js" defer></script>
-  <script src="decorations.js?v=3" defer></script>
+  <script src="decorations.js?v=4" defer></script>
   <script src="tutorial.js?v=3" defer></script>
   <script src="nickname.js" defer></script>
-  <script type="module" src="game.js?v=4"></script>
+  <script type="module" src="game.js?v=5"></script>
   <link rel="stylesheet" href="../ui-theme.css?v=2" />
   <link rel="icon" type="image/png" href="../branding/christmas-workshop-mark-v1.png">
 </head>
@@ -19,9 +19,6 @@
     <div class="header-inner">
       <span class="brand"><img class="game-brand-logo" src="../branding/christmas-workshop-logo-v2.png" width="216" height="72" alt="クリスマス工房"></span>
       <div class="header-actions">
-        <div id="session-clock" class="session-clock" role="timer" aria-labelledby="clock-label" hidden>
-          <span id="clock-label">残り時間</span><strong id="time-remaining">3:00</strong>
-        </div>
         <button id="open-leaderboard" class="button header-button" type="button">全ランキング</button>
       </div>
     </div>
@@ -58,7 +55,7 @@
             </div>
           </li>
           <li class="rule-compact">
-            <div class="rule-copy"><h3>1回3分</h3><p>時間切れか、箱からあふれたら終了です。立体化が終わるまでは再挑戦できます。</p></div>
+            <div class="rule-copy"><h3>箱からあふれたら終了</h3><p>制限時間はありません。3分たつと雪だるまとそりも落ちてきます。立体化が終わるまでは再挑戦できます。</p></div>
             <canvas id="rule-overflow" width="240" height="124" aria-hidden="true"></canvas>
           </li>
         </ol>
