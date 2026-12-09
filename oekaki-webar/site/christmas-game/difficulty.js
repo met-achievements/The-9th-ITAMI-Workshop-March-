@@ -3,7 +3,7 @@ const INITIAL_DROP_WEIGHTS = [25, 25, 25, 25, 0, 0];
 // Keep the first four weights unchanged; only add snowmen and sleighs.
 // Trees are not in either drop pool and remain merge-only.
 const LATE_DROP_WEIGHTS = INITIAL_DROP_WEIGHTS.map((weight, level) =>
-  weight + (level === 4 || level === 5 ? 10 : 0));
+   weight + (level === 4 ? 10 : level === 5 ? 5 : 0));
 
 export function randomDropLevel(elapsedMs, random = Math.random) {
   const weights = elapsedMs >= LATE_ROUND_START_MS ? LATE_DROP_WEIGHTS : INITIAL_DROP_WEIGHTS;
