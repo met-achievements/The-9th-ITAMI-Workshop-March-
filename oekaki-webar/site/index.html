@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="./ui-theme.css?v=2" />
     <link rel="stylesheet" href="./studio-tools.css?v=1" />
     <link rel="stylesheet" href="./studio-flow.css?v=4" />
+    <link rel="stylesheet" href="./drawing-time-guide.css?v=2" />
   </head>
   <body>
     <header class="bar">
@@ -55,6 +56,22 @@
         <div class="studio-heading">
           <h1 id="studio-title" tabindex="-1">お絵かきしよう</h1>
           <p id="card-status" role="status">端末設定を済ませると、描き始めにカード番号が決まります。</p>
+          <div id="drawing-time-guide" class="drawing-time-guide" aria-label="お絵かき時間のめやす">
+            <svg class="drawing-hourglass" viewBox="0 0 120 160" role="img" aria-label="砂が落ちたら、仕上げのめやす">
+              <defs>
+                <clipPath id="guide-top-chamber"><path d="M31 33H89C89 54 78 64 64 75Q60 78 56 75C42 64 31 54 31 33Z" /></clipPath>
+                <clipPath id="guide-bottom-chamber"><path d="M56 85Q60 82 64 85C78 96 89 106 89 127H31C31 106 42 96 56 85Z" /></clipPath>
+                <clipPath id="guide-top-mask"><rect id="guide-upper-sand" x="26" y="33" width="68" height="45" /></clipPath>
+              </defs>
+              <path d="M24 28H96C96 57 83 67 70 77Q66 80 70 83C83 93 96 103 96 132H24C24 103 37 93 50 83Q54 80 50 77C37 67 24 57 24 28Z" fill="#f7f9ff" stroke="#142f77" stroke-width="9" stroke-linejoin="round" />
+              <g clip-path="url(#guide-top-chamber)"><g clip-path="url(#guide-top-mask)"><rect x="27" y="30" width="66" height="50" fill="#d8ec89" /></g></g>
+              <g clip-path="url(#guide-bottom-chamber)"><path id="guide-lower-sand" d="M0 160Z" fill="#d8ec89" /></g>
+              <path id="guide-sand-stream" d="M60 77V127" fill="none" stroke="#a6c647" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="2 4" opacity="0" />
+              <rect x="17" y="18" width="86" height="16" rx="8" fill="#3262e8" stroke="#142f77" stroke-width="8" />
+              <rect x="17" y="130" width="86" height="16" rx="8" fill="#3262e8" stroke="#142f77" stroke-width="8" />
+            </svg>
+            <span>時間の<br />めやす</span>
+          </div>
           <button type="button" id="show-instructions" class="text-button">あそびかた</button>
         </div>
         <fieldset id="tools" class="workbench studio-workbench">
@@ -110,6 +127,10 @@
             <button type="button" id="choose-template" aria-haspopup="dialog" aria-controls="templates">
               テンプレートを追加（0 / 3）
             </button>
+            <div id="drawing-time-note" class="drawing-time-note" data-ready="false" role="status" aria-live="polite" aria-atomic="true">
+              <p id="drawing-time-title">お絵かきのめやす</p>
+              <p id="drawing-time-copy">砂が落ちたら、仕上げの時間だよ。</p>
+            </div>
             <div class="finish">
               <button id="send" type="button" class="primary" disabled>完成！ 立体にする</button>
               <p>押すと絵が自動で保存され、立体づくりが始まります。</p>
@@ -212,6 +233,6 @@
         </div>
       </form>
     </dialog>
-    <script src="studio.js?v=20" type="module"></script>
+    <script src="studio.js?v=21" type="module"></script>
   </body>
 </html>

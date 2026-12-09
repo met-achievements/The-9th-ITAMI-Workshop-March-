@@ -15,6 +15,9 @@ import { TemplateComposition, templateLimit } from './template-composition.js?v=
 import { readReceipt, saveReceipt } from './receipt.js?v=4';
 import { retryPendingRounds } from './event-ranking.js';
 import { showWorkshopPhase } from './studio-flow.js?v=1';
+import { createDrawingTimeGuide } from './drawing-time-guide.js?v=1';
+
+export const drawingTimeGuide = createDrawingTimeGuide();
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('sheet');
@@ -87,6 +90,7 @@ function claim(key, slot) {
   return acquiring;
 }
 function drawingActivity() {
+  drawingTimeGuide.start();
   const token = currentToken();
   if (!token || acquiring || busy || Date.now() < retryAfter) return;
   if (lease && lease.expires - Date.now() > renewBefore) return;
