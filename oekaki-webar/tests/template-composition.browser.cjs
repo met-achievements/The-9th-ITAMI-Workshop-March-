@@ -45,6 +45,12 @@ const server = http.createServer((request, response) => {
       await page.locator('#start-workshop').click();
       await page.locator('#begin-drawing').click();
       assert.equal(await page.locator('#studio').isVisible(), true);
+      assert.equal(await page.locator('#draw-mode, .canvas-modes').count(), 0);
+      const toolRail = page.locator('.studio-tool-rail');
+      assert.deepEqual(await toolRail.locator('button').evaluateAll((buttons) => buttons.map((button) => button.id)),
+        ['move', 'pen', 'bucket', 'eraser', 'undo', 'open-color']);
+      const move = toolRail.getByRole('button', { name: '移動', exact: true });
+      assert.equal(await move.isDisabled(), true);
       const sheet = page.locator('#sheet');
       const image = () => sheet.evaluate((canvas) => canvas.toDataURL());
       const pressed = () => page.locator('[aria-pressed="true"]').evaluateAll((buttons) => buttons.map((b) => b.id).filter((id) => ['pen', 'bucket', 'eraser', 'move'].includes(id)));
@@ -140,6 +146,7 @@ const server = http.createServer((request, response) => {
       assert.deepEqual(await pressed(), ['pen']);
       assert.deepEqual(await pixel(60, 45), freehand);
       assert.equal(await page.locator('#active-template option').count(), 1);
+      assert.equal(await move.isEnabled(), true);
       assert.equal(await page.locator('#layer-order button:disabled').count(), 4, 'A single template has no stacking changes');
 
       // Bucket, pen and eraser edit the template; its colors survive transforms.
@@ -174,6 +181,47 @@ const server = http.createServer((request, response) => {
       assert.equal((await pixel(246, 445))[3], 0);
       await page.locator('#undo').click();
       assert.equal(await image(), transformed, 'Undo restores position and painted pixels');
+
+      if (touch) {
+        assert.match(await page.locator('#canvas-guide').textContent(), /2本指/);
+        await sheet.scrollIntoViewIfNeeded();
+        const box = await sheet.boundingBox();
+        const toScreen = ([x, y], id) => ({ id, x: box.x + x * box.width / 768, y: box.y + y * box.height / 768 });
+        const fingers = (x, y, halfDistance, degrees) => {
+          const radians = degrees * Math.PI / 180;
+          return [-1, 1].map((side, id) => toScreen([
+            x + side * halfDistance * Math.cos(radians), y + side * halfDistance * Math.sin(radians),
+          ], id));
+        };
+        const sendTouch = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+        const waitForSize = (size) => page.waitForFunction(
+          (expected) => Math.abs(Number(document.getElementById('template-size').value) - expected) <= 1, size);
+        const zoomBefore = await page.evaluate(() => visualViewport.scale);
+        await sendTouch('touchStart', fingers(246, 445, 55, 0));
+        await sendTouch('touchMove', fingers(350, 390, 80, 30));
+        await waitForSize(61);
+        assert.ok(Math.abs(Number(await page.locator('#template-angle').inputValue()) - 77) <= 1, 'Two fingers rotate the selected art');
+        assert.deepEqual(await pixel(350, 390), [81, 169, 222, 255], 'Artwork and its paint follow the fingers');
+        await sendTouch('touchMove', fingers(350, 390, 36, 30));
+        await waitForSize(27);
+        await sendTouch('touchEnd', []);
+        assert.equal(await page.evaluate(() => visualViewport.scale), zoomBefore);
+        await page.locator('#undo').click();
+        assert.equal(await image(), transformed, 'One undo restores the complete two-finger gesture');
+
+        const [blank, onCenter] = [toScreen([30, 445], 0), toScreen([246, 445], 1)];
+        await sendTouch('touchStart', [blank]);
+        await sendTouch('touchStart', [blank, onCenter]);
+        await sendTouch('touchMove', [toScreen([50, 435], 0), toScreen([266, 435], 1)]);
+        await page.waitForFunction(() => {
+          const data = document.getElementById('sheet').getContext('2d').getImageData(266, 435, 1, 1).data;
+          return data[0] === 81 && data[1] === 169 && data[2] === 222 && data[3] === 255;
+        });
+        await sendTouch('touchCancel', []);
+        await page.locator('#undo').click();
+        assert.equal(await image(), transformed, 'A cancelled gesture leaves the editor ready for the next action');
+      }
+
       await chooseColor('violet');
       await chooseTool('pen');
       await stroke(246, 445, 10, 0);
@@ -214,9 +262,9 @@ const server = http.createServer((request, response) => {
       await page.keyboard.press('ArrowRight');
       assert.equal(await page.locator('#template-angle').inputValue(), '52', 'Rotation handles also work from the keyboard');
       await page.locator('#undo').click();
-      await page.locator('#draw-mode').click();
+      await chooseTool('eraser');
       assert.equal(await page.locator('#transform-handles').isVisible(), false);
-      assert.deepEqual(await pressed(), ['eraser'], 'Drawing mode restores the previously chosen drawing tool');
+      assert.deepEqual(await pressed(), ['eraser'], 'Choosing a drawing tool exits move mode');
 
       // Duplicate templates are independent; the fourth addition is blocked.
       await page.locator('#bucket').click();

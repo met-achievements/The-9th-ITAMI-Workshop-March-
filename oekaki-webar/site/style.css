@@ -181,25 +181,6 @@ h2,
   border-radius: 18px;
   padding: clamp(0.5rem, 1.7vw, 1.05rem);
 }
-.canvas-modes {
-  display: flex;
-  gap: 0.5rem;
-}
-.canvas-modes button {
-  flex: 1;
-  gap: 0.4rem;
-  padding-inline: 0.4rem;
-  font-size: 0.95rem;
-}
-.canvas-modes button > span {
-  font-size: 1.3rem;
-  line-height: 1;
-}
-.canvas-modes [aria-pressed='true'] {
-  background: var(--green);
-  color: white;
-  border-color: var(--green);
-}
 .canvas-guide {
   min-height: 2.9em;
   margin: 0.65rem 0;
@@ -265,19 +246,24 @@ button.transform-handle {
   min-height: 44px;
   padding: 0;
   transform: translate(-50%, -50%);
-  border: 2px solid var(--green);
-  border-radius: 12px;
-  background: white;
-  box-shadow: 0 2px 8px #182a2825;
+  border: 0;
+  background: transparent;
   pointer-events: auto;
   touch-action: none;
   user-select: none;
-  color: var(--green);
-  font-size: 1.4rem;
-  line-height: 1;
 }
-button.transform-handle:hover {
-  background: #e4f4e9;
+.resize-handle::before {
+  content: "";
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--green);
+  border-radius: 50%;
+  background: var(--paper);
+}
+.resize-handle:hover::before,
+.resize-handle:active::before {
+  background: var(--light);
 }
 .corner-nw, .corner-se {
   cursor: nwse-resize;
@@ -287,27 +273,22 @@ button.transform-handle:hover {
 }
 button.rotate-handle {
   border-radius: 50%;
-  border-color: #7651b6;
-  color: #6843a8;
-  background: #faf7ff;
   cursor: grab;
 }
-.handle-caption {
-  position: absolute;
-  top: calc(100% + 5px);
-  padding: 0.2rem 0.4rem;
-  border-radius: 5px;
-  background: var(--green);
-  color: white;
-  font-size: 0.72rem;
-  font-weight: 700;
-  white-space: nowrap;
-  pointer-events: none;
+.rotate-handle > span {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid #7651b6;
+  border-radius: 50%;
+  background: #faf7ff;
+  color: #6843a8;
+  font-size: 1rem;
+  line-height: 1;
 }
-.rotate-handle .handle-caption {
-  top: auto;
-  bottom: calc(100% + 5px);
-  background: #7651b6;
+.rotate-handle:is(:hover, :active) > span {
+  background: #ede6fb;
 }
 canvas#sheet[data-tool='move'] {
   cursor: grab;

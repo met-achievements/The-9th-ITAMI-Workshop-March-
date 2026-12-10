@@ -29,9 +29,6 @@ html[data-concept] body {background:var(--ground);color:var(--ink);}
 [data-concept] #card-status {font-size:.875rem;font-weight:500;padding-top:10px;margin-top:12px;border-top:1px solid var(--line);color:var(--muted);}
 [data-concept] .workbench {grid-template-columns:minmax(0,1fr) 320px;gap:28px;}
 [data-concept] .canvas-frame {background:var(--stage);border:0;border-radius:var(--radius);padding:22px;}
-[data-concept] .canvas-modes {gap:6px;padding:4px;background:var(--surface);border-radius:100px;max-width:450px;}
-[data-concept] .canvas-modes button {border:0;border-radius:100px;font-size:.875rem;background:transparent;color:var(--muted);}
-[data-concept] .canvas-modes [aria-pressed="true"] {background:var(--button);color:var(--button-ink);}
 [data-concept] .canvas-guide {min-height:0;margin:12px 3px;color:var(--muted);}
 [data-concept] .paper {border:1px solid #cbd0d6;border-radius:5px;box-shadow:none;background:white;}
 @media (min-width:681px) {
