@@ -38,5 +38,9 @@
   "01": {
     "owner": "78fe8616-05fd-44bf-99c7-ea9955ceb4d0",
     "drawing": "4be1b94ab441df6dcec8447d6cc0fade3c295f92"
+  },
+  "02": {
+    "owner": "c52649be-07f8-450e-ba25-1879355db3d6",
+    "expires": 1796885978286
   }
 }
