@@ -1,4 +1,4 @@
-import { drawTemplate } from './drawing-templates.js?v=2';
+import { drawTemplate } from './drawing-templates.js?v=3';
 
 export const templateLimit = 3;
 

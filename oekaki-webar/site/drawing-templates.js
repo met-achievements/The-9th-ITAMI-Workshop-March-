@@ -1,4 +1,4 @@
-import { approvedTemplates } from './approved-templates.js?v=1';
+import { approvedTemplates } from './approved-templates.js?v=2';
 
 export const drawingTemplates = [
   {
