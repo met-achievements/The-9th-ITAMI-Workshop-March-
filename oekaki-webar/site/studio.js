@@ -25,6 +25,8 @@ const ctx = canvas.getContext('2d', { willReadFrequently: true });
 const composition = new TemplateComposition(canvas, $('template-selection'));
 const settings = $('settings');
 const brushPicker = $('brush-picker');
+const colorMixer = $('color-mixer');
+const colorSliders = [$('color-hue'), $('color-saturation'), $('color-lightness')];
 const history = [];
 const moveTouches = new Map();
 const touchInput = window.matchMedia('(any-pointer: coarse)');
@@ -160,7 +162,8 @@ function syncBrushControls() {
   $('current-brush').textContent = tool === 'move' ? '移動'
     : tool === 'bucket' ? 'ぬりつぶし' : (erasing ? '消しゴム' : 'ペン') + ' · ' + width + ' px';
   $('current-color').style.backgroundColor = color || '#342d2d';
-  $('brush-title').textContent = erasing ? '消しゴムの太さを選ぶ' : 'ペンを選ぶ';
+  $('brush-title').textContent = !colorMixer.hidden ? '色をつくる'
+    : erasing ? '消しゴムの太さを選ぶ' : 'ペンを選ぶ';
   $('pen').setAttribute('aria-expanded', brushPicker.open && tool === 'pen');
   $('eraser').setAttribute('aria-expanded', brushPicker.open && erasing);
   $('open-color').setAttribute('aria-expanded', brushPicker.open);
@@ -188,6 +191,7 @@ function syncBrushControls() {
 }
 function openBrushPicker() {
   if (busy || pointer !== null || brushPicker.open) return;
+  showColorMixer(false);
   brushPicker.showModal();
   syncBrushControls();
   ($('brush-options').querySelector('[aria-pressed="true"]') || $('close-brush-picker')).focus({ preventScroll: true });
@@ -318,6 +322,54 @@ for (const [id, property, multiplier] of [['template-angle', 'angle', 1], ['temp
   };
   $(id).onchange = $(id).onblur = () => { transformControl = null; };
 }
+function rgbChannels(paint) {
+  return paint.match(/\d+/g).slice(0, 3).map(Number);
+}
+function colorToHsl(paint) {
+  const [r, g, b] = rgbChannels(paint).map((channel) => channel / 255);
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  const spread = max - min;
+  const lightness = (max + min) / 2;
+  if (!spread) return [0, 0, Math.round(lightness * 100)];
+  const saturation = spread / (1 - Math.abs(2 * lightness - 1));
+  const hue = max === r ? (g - b) / spread : max === g ? (b - r) / spread + 2 : (r - g) / spread + 4;
+  return [Math.round((hue * 60 + 360) % 360), Math.round(saturation * 100), Math.round(lightness * 100)];
+}
+function showColorMixer(show) {
+  $('brush-choices').hidden = show;
+  colorMixer.hidden = !show;
+}
+function updateColorMixer(currentPaint) {
+  const [hue, saturation, lightness] = colorSliders.map((slider) => slider.valueAsNumber);
+  const paint = currentPaint || `hsl(${hue}, ${saturation}%, ${lightness}%)`;
+  $('mixed-color').style.backgroundColor = paint;
+  colorMixer.style.setProperty('--slider-color', paint);
+  $('color-saturation').style.setProperty('--slider-track',
+    `linear-gradient(to right, hsl(${hue}, 0%, ${lightness}%), hsl(${hue}, 100%, ${lightness}%))`);
+  $('color-lightness').style.setProperty('--slider-track',
+    `linear-gradient(to right, black, hsl(${hue}, ${saturation}%, 50%), white)`);
+}
+function selectColor(paint, swatch) {
+  for (const item of $('palette').children) item.setAttribute('aria-pressed', item === swatch);
+  color = paint;
+  if (tool === 'eraser') pickTool('pen');
+  closeBrushPicker();
+}
+$('make-color').onclick = () => {
+  const values = colorToHsl(color);
+  colorSliders.forEach((slider, index) => { slider.valueAsNumber = values[index]; });
+  updateColorMixer(color);
+  showColorMixer(true);
+  syncBrushControls();
+  colorSliders[0].focus();
+};
+$('back-to-palette').onclick = () => {
+  showColorMixer(false);
+  syncBrushControls();
+  $('make-color').focus();
+};
+for (const slider of colorSliders) slider.oninput = () => updateColorMixer();
+$('use-mixed-color').onclick = () => selectColor(getComputedStyle($('mixed-color')).backgroundColor);
 for (const [name, label] of colors) {
   const button = document.createElement('button');
   button.type = 'button';
@@ -326,12 +378,7 @@ for (const [name, label] of colors) {
   button.setAttribute('aria-label', label);
   button.title = label;
   button.setAttribute('aria-pressed', name === 'ink');
-  button.onclick = () => {
-    for (const item of $('palette').children) item.setAttribute('aria-pressed', item === button);
-    color = getComputedStyle(button).backgroundColor;
-    if (tool === 'eraser') pickTool('pen');
-    closeBrushPicker();
-  };
+  button.onclick = () => selectColor(getComputedStyle(button).backgroundColor, button);
   $('palette').append(button);
 }
 color = getComputedStyle($('palette').firstElementChild).backgroundColor;
@@ -390,7 +437,7 @@ function fillAt(point) {
   const frame = ctx.getImageData(0, 0, w, h),
     data = frame.data;
   const before = data.slice(start * 4, start * 4 + 4);
-  const after = color.match(/\d+/g).slice(0, 3).map(Number).concat(255);
+  const after = [...rgbChannels(color), 255];
   if (after.every((v, i) => v === before[i])) return;
   const queue = new Int32Array(w * h),
     seen = new Uint8Array(w * h);
