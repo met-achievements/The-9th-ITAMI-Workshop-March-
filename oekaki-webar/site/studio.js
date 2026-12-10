@@ -26,7 +26,9 @@ const composition = new TemplateComposition(canvas, $('template-selection'));
 const settings = $('settings');
 const brushPicker = $('brush-picker');
 const history = [];
-let drag = null, transformControl = null, drawingTool = 'pen';
+const moveTouches = new Map();
+const touchInput = window.matchMedia('(any-pointer: coarse)');
+let drag = null, transformControl = null;
 const colors = [
   ['ink', 'すみ色'],
   ['coral', 'あか'],
@@ -122,7 +124,6 @@ function refresh() {
   render();
   refreshTemplates();
   $('move').disabled = busy || !composition.items.length;
-  $('draw-mode').disabled = busy;
   const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
   hasInk = false;
   for (let i = 3; i < pixels.length; i += 4) {
@@ -145,9 +146,7 @@ function remember() {
 }
 function pickTool(name) {
   tool = name;
-  if (name !== 'move') drawingTool = name;
   for (const id of ['pen', 'bucket', 'eraser', 'move']) $(id).setAttribute('aria-pressed', id === name);
-  $('draw-mode').setAttribute('aria-pressed', name !== 'move');
   canvas.dataset.tool = name;
   refreshGuide();
   syncBrushControls();
@@ -158,7 +157,7 @@ function syncBrushControls() {
   const erasing = tool === 'eraser';
   $('width-value').textContent = width + ' px';
   $('width-label').textContent = erasing ? '消しゴムの太さ' : 'ペンの太さ';
-  $('current-brush').textContent = tool === 'move' ? '絵を動かす'
+  $('current-brush').textContent = tool === 'move' ? '移動'
     : tool === 'bucket' ? 'ぬりつぶし' : (erasing ? '消しゴム' : 'ペン') + ' · ' + width + ' px';
   $('current-color').style.backgroundColor = color || '#342d2d';
   $('brush-title').textContent = erasing ? '消しゴムの太さを選ぶ' : 'ペンを選ぶ';
@@ -217,9 +216,11 @@ function refreshGuide() {
   const count = composition.items.length;
   $('gesture-guide').hidden = !count;
   $('canvas-guide').textContent = tool === 'move'
-    ? '動かしたい絵をタップ。絵・角・上の丸をドラッグしてみよう。'
-    : count ? '並べるときは「絵を動かす」をタップ。色や模様も一緒に動くよ。'
-    : 'テンプレートを追加したら「絵を動かす」で並べよう。';
+    ? (touchInput.matches
+      ? '絵をタップして選ぼう。2本指でずらすと移動、開閉で拡大・縮小、ひねると回転。'
+      : '動かしたい絵をタップ。絵・角・上の丸をドラッグしてみよう。')
+    : count ? '並べるときは「移動」をタップ。色や模様も一緒に動くよ。'
+    : 'テンプレートを追加したら「移動」で並べよう。';
 }
 function refreshTemplates() {
   refreshGuide();
@@ -280,9 +281,6 @@ for (const id of ['pen', 'bucket', 'eraser', 'move']) $(id).onclick = () => {
   pickTool(id);
   if (id === 'pen' || id === 'eraser') openBrushPicker();
   else closeBrushPicker();
-};
-$('draw-mode').onclick = () => {
-  if (!busy && pointer === null) pickTool(drawingTool);
 };
 window.addEventListener('resize', render);
 $('active-template').onchange = (event) => {
@@ -424,19 +422,81 @@ function fillAt(point) {
   refresh();
   if (hasInk) drawingActivity();
 }
-canvas.onpointerdown = (event) => {
-  if (busy || pointer !== null || event.button !== 0) return;
+function templateAt(here) {
+  return composition.hit(here, true) ?? (composition.containsActive(here) ? composition.active : null);
+}
+function touchFrame() {
+  const [[x1, y1], [x2, y2]] = moveTouches.values();
+  return {
+    center: [(x1 + x2) / 2, (y1 + y2) / 2],
+    distance: Math.hypot(x2 - x1, y2 - y1),
+    angle: Math.atan2(y2 - y1, x2 - x1),
+  };
+}
+function startMove(event, here) {
+  const touch = event.pointerType === 'touch';
+  if (pointer !== null) {
+    if (!touch || moveTouches.size !== 1 || drag?.kind === 'gesture') return;
+    const item = drag?.item ?? templateAt(here) ?? composition.active;
+    moveTouches.set(event.pointerId, here);
+    canvas.setPointerCapture(event.pointerId);
+    const frame = touchFrame();
+    composition.activeId = item.id;
+    canvas.dataset.dragging = 'true';
+    drag = {
+      kind: 'gesture', item, anchor: composition.localPoint(item, frame.center),
+      distance: Math.max(1, frame.distance), pointerAngle: frame.angle,
+      scale: item.scale, angle: item.angle, moved: drag?.moved ?? false,
+    };
+    refresh();
+    return;
+  }
+
+  const handle = event.target.closest('.transform-handle');
+  const item = handle ? composition.active : templateAt(here);
+  if (!item && !touch) return;
+  pointer = event.pointerId;
+  canvas.setPointerCapture(pointer);
+  if (touch) moveTouches.set(pointer, here);
+  if (!item) return; // The second finger can start a gesture when the first lands on blank paper.
+
+  composition.activeId = item.id;
+  const kind = handle ? (handle.id === 'rotate-handle' ? 'rotate' : 'resize') : 'move';
+  canvas.dataset.dragging = 'true';
+  drag = { kind, item, start: here, x: item.x, y: item.y, scale: item.scale, angle: item.angle, moved: false };
+  if (kind === 'rotate') drag.pointerAngle = Math.atan2(here[1] - item.y, here[0] - item.x);
+  if (kind === 'resize') {
+    const geometry = composition.geometry();
+    drag.anchor = geometry.corners[(Number(handle.dataset.corner) + 2) % 4];
+    drag.vector = [here[0] - drag.anchor[0], here[1] - drag.anchor[1]];
+    drag.distanceSquared = Math.max(1, drag.vector[0] ** 2 + drag.vector[1] ** 2);
+  }
+  refresh();
+}
+function rememberDrag() {
+  if (drag.moved) return;
+  remember();
+  drag.moved = true;
+}
+function transformWithTwoFingers() {
+  const { center, distance, angle } = touchFrame();
+  if (distance < 1) return;
+  rememberDrag();
+  const { item, anchor } = drag;
+  item.scale = Math.max(0.2, Math.min(1, drag.scale * distance / drag.distance));
+  item.angle = normalizedAngle(drag.angle + (angle - drag.pointerAngle) * 180 / Math.PI);
+  // Keep the same point of the artwork beneath the midpoint as the fingers move.
+  const [x, y] = composition.worldPoint(item, anchor);
+  composition.move(item, item.x + center[0] - x, item.y + center[1] - y);
+  render();
+  refreshTemplates();
+}
+canvas.parentElement.onpointerdown = (event) => {
+  if (busy || event.button !== 0 || (tool !== 'move' && pointer !== null)) return;
   event.preventDefault();
   const here = point(event);
   if (tool === 'move') {
-    const item = composition.hit(here, true) || (composition.containsActive(here) ? composition.active : null);
-    if (!item) return;
-    composition.activeId = item.id;
-    pointer = event.pointerId;
-    canvas.setPointerCapture(pointer);
-    canvas.dataset.dragging = 'true';
-    drag = { kind: 'move', item, start: here, x: item.x, y: item.y, moved: false };
-    refresh();
+    startMove(event, here);
     return;
   }
   if (tool === 'bucket') {
@@ -452,13 +512,19 @@ canvas.onpointerdown = (event) => {
   $('hint').hidden = true;
 };
 canvas.onpointermove = (event) => {
-  if (pointer !== event.pointerId) return;
+  const previousTouch = moveTouches.get(event.pointerId);
+  if (pointer !== event.pointerId && !previousTouch) return;
   const next = point(event);
-  if (drag) {
-    if (!drag.moved && (next[0] !== drag.start[0] || next[1] !== drag.start[1])) {
-      remember();
-      drag.moved = true;
+  if (previousTouch) {
+    if (next[0] === previousTouch[0] && next[1] === previousTouch[1]) return;
+    moveTouches.set(event.pointerId, next);
+    if (drag?.kind === 'gesture') {
+      if (moveTouches.size === 2) transformWithTwoFingers();
+      return;
     }
+  }
+  if (drag) {
+    if (next[0] !== drag.start[0] || next[1] !== drag.start[1]) rememberDrag();
     if (drag.kind === 'rotate') {
       const angle = Math.atan2(next[1] - drag.y, next[0] - drag.x);
       const degrees = drag.angle + (angle - drag.pointerAngle) * 180 / Math.PI;
@@ -477,11 +543,19 @@ canvas.onpointermove = (event) => {
     refreshTemplates();
     return;
   }
-  stroke(lastPoint, next);
-  lastPoint = next;
+  if (tool !== 'move') {
+    stroke(lastPoint, next);
+    lastPoint = next;
+  }
 };
 function finishStroke(event) {
-  if (pointer !== event.pointerId) return;
+  if (moveTouches.delete(event.pointerId)) {
+    // Wait for both fingers to lift before accepting a new drag.
+    if (moveTouches.size) {
+      pointer = moveTouches.keys().next().value;
+      return;
+    }
+  } else if (pointer !== event.pointerId) return;
   pointer = null;
   if (drag?.moved) drawingActivity();
   if (!drag) composition.invalidateBounds();
@@ -495,22 +569,6 @@ function normalizedAngle(angle) {
 }
 for (const button of $('transform-handles').children) {
   const kind = button.id === 'rotate-handle' ? 'rotate' : 'resize';
-  button.onpointerdown = (event) => {
-    const item = composition.active;
-    if (busy || pointer !== null || !item || event.button !== 0) return;
-    event.preventDefault();
-    const here = point(event), geometry = composition.geometry();
-    pointer = event.pointerId;
-    canvas.setPointerCapture(pointer);
-    canvas.dataset.dragging = 'true';
-    drag = { kind, item, start: here, x: item.x, y: item.y, scale: item.scale, angle: item.angle, moved: false };
-    if (kind === 'rotate') drag.pointerAngle = Math.atan2(here[1] - item.y, here[0] - item.x);
-    else {
-      drag.anchor = geometry.corners[(Number(button.dataset.corner) + 2) % 4];
-      drag.vector = [here[0] - drag.anchor[0], here[1] - drag.anchor[1]];
-      drag.distanceSquared = Math.max(1, drag.vector[0] ** 2 + drag.vector[1] ** 2);
-    }
-  };
   function adjust(direction, large = false) {
     if (busy || pointer !== null || !composition.active) return;
     remember();
@@ -711,7 +769,7 @@ function showReceipt(id) {
   $('view-link').focus();
 }
 $('send').onclick = async () => {
-  if (busy || submittedCard || !hasInk) return;
+  if (busy || pointer !== null || submittedCard || !hasInk) return;
   const token = currentToken();
   if (!token) {
     openSettings();

@@ -10,10 +10,10 @@
       content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'none'; form-action 'none'"
     />
     <title>おえかき立体工房</title>
-    <link rel="stylesheet" href="style.css?v=15" />
-    <link rel="stylesheet" href="./ui-theme.css?v=2" />
+    <link rel="stylesheet" href="style.css?v=18" />
+    <link rel="stylesheet" href="./ui-theme.css?v=3" />
     <link rel="stylesheet" href="./studio-tools.css?v=1" />
-    <link rel="stylesheet" href="./studio-flow.css?v=4" />
+    <link rel="stylesheet" href="./studio-flow.css?v=5" />
     <link rel="stylesheet" href="./drawing-time-guide.css?v=3" />
   </head>
   <body>
@@ -77,25 +77,24 @@
         <fieldset id="tools" class="workbench studio-workbench">
           <legend class="sr">お絵かき道具とキャンバス</legend>
           <div class="canvas-frame">
-            <div class="canvas-modes" role="group" aria-label="キャンバスの使い方">
-              <button type="button" id="draw-mode" aria-pressed="true"><span aria-hidden="true">✎</span> 描く・ぬる</button>
-              <button type="button" id="move" aria-pressed="false" disabled><span aria-hidden="true">✥</span> 絵を動かす</button>
-            </div>
-            <p id="canvas-guide" class="canvas-guide" role="status">テンプレートを追加したら「絵を動かす」で並べよう。</p>
+            <p id="canvas-guide" class="canvas-guide" role="status">テンプレートを追加したら「移動」で並べよう。</p>
             <div class="drawing-stage">
               <div class="paper">
               <canvas id="sheet" width="768" height="768" tabindex="0" aria-label="お絵かきキャンバス" aria-describedby="move-help"></canvas>
               <canvas id="template-selection" width="768" height="768" aria-hidden="true"></canvas>
               <div id="transform-handles" hidden>
-                <button type="button" class="transform-handle resize-handle corner-nw" data-corner="0" aria-label="左上の角をドラッグして大きさを変える" title="ドラッグで大きさを変える"><span aria-hidden="true">⤢</span></button>
-                <button type="button" class="transform-handle resize-handle corner-ne" data-corner="1" aria-label="右上の角をドラッグして大きさを変える" title="ドラッグで大きさを変える"><span aria-hidden="true">⤡</span></button>
-                <button type="button" class="transform-handle resize-handle corner-se" data-corner="2" aria-label="右下の角をドラッグして大きさを変える" title="ドラッグで大きさを変える"><span aria-hidden="true">⤢</span><span class="handle-caption" aria-hidden="true">大きさ</span></button>
-                <button type="button" class="transform-handle resize-handle corner-sw" data-corner="3" aria-label="左下の角をドラッグして大きさを変える" title="ドラッグで大きさを変える"><span aria-hidden="true">⤡</span></button>
-                <button type="button" id="rotate-handle" class="transform-handle rotate-handle" aria-label="丸をドラッグして角度を変える" title="ドラッグで角度を変える"><span aria-hidden="true">↻</span><span class="handle-caption" aria-hidden="true">回す</span></button>
+                <button type="button" class="transform-handle resize-handle corner-nw" data-corner="0" aria-label="左上の角をドラッグして大きさを変える" title="ドラッグで大きさを変える"></button>
+                <button type="button" class="transform-handle resize-handle corner-ne" data-corner="1" aria-label="右上の角をドラッグして大きさを変える" title="ドラッグで大きさを変える"></button>
+                <button type="button" class="transform-handle resize-handle corner-se" data-corner="2" aria-label="右下の角をドラッグして大きさを変える" title="ドラッグで大きさを変える"></button>
+                <button type="button" class="transform-handle resize-handle corner-sw" data-corner="3" aria-label="左下の角をドラッグして大きさを変える" title="ドラッグで大きさを変える"></button>
+                <button type="button" id="rotate-handle" class="transform-handle rotate-handle" aria-label="丸をドラッグして角度を変える" title="ドラッグで角度を変える"><span aria-hidden="true">↻</span></button>
               </div>
               <div id="hint" aria-hidden="true">ゆびやペンで描いてね</div>
               </div>
               <nav class="studio-tool-rail" aria-label="お絵かきの道具">
+                <button type="button" id="move" class="studio-tool" aria-pressed="false" disabled>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg><span>移動</span>
+                </button>
                 <button type="button" id="pen" class="studio-tool" aria-label="ペンを選ぶ" aria-pressed="true" aria-haspopup="dialog" aria-controls="brush-picker" aria-expanded="false">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 16 12-12 4 4L8 20l-5 1 1-5Z"/><path d="m13 7 4 4M4 16l4 4"/></svg><span>ペン</span>
                 </button>
@@ -233,6 +232,6 @@
         </div>
       </form>
     </dialog>
-    <script src="studio.js?v=22" type="module"></script>
+    <script src="studio.js?v=24" type="module"></script>
   </body>
 </html>
