@@ -42,28 +42,41 @@ const server = http.createServer((request, response) => {
         await page.screenshot({ path: path.join(output, `chooser-${width}.png`), fullPage: true });
       }
       await page.locator('#close-templates').click();
+      const baseColors = await page.evaluate(async () => {
+        const { drawingTemplates } = await import('./drawing-templates.js?v=3');
+        const sample = document.createElement('canvas');
+        sample.width = sample.height = 1;
+        const ctx = sample.getContext('2d');
+        return Object.fromEntries(drawingTemplates.slice(6).map((template) => {
+          ctx.fillStyle = template.fill;
+          ctx.fillRect(0, 0, 1, 1);
+          return [template.name, [...ctx.getImageData(0, 0, 1, 1).data]];
+        }));
+      });
+      assert.ok(names.every((name) => baseColors[name].slice(0, 3).some((value) => value < 248)),
+        'All eight templates have a default color');
       const sheet = page.locator('#sheet');
       for (const name of names) {
         await page.locator('#choose-template').click();
         await page.getByRole('button', { name, exact: true }).click();
         assert.equal(await page.locator('#active-template option').textContent(), `1. ${name}`);
         const before = await sheet.evaluate((canvas) => canvas.toDataURL());
-        const sample = await sheet.evaluate((canvas) => {
+        const sample = await sheet.evaluate((canvas, baseColor) => {
           const { width, height } = canvas;
           const pixels = canvas.getContext('2d').getImageData(0, 0, width, height).data;
-          const white = (x, y) => {
+          const base = (x, y) => {
             const i = (y * width + x) * 4;
-            return pixels[i] > 248 && pixels[i + 1] > 248 && pixels[i + 2] > 248 && pixels[i + 3] === 255;
+            return baseColor.every((value, channel) => Math.abs(pixels[i + channel] - value) <= 1);
           };
           let count = 0;
           for (let i = 3; i < pixels.length; i += 4) if (pixels[i]) count++;
           for (let y = 16; y < height - 16; y += 6) for (let x = 16; x < width - 16; x += 6) {
             if (Array.from({ length: 17 }, (_, i) => i - 8).every((dx) =>
-              Array.from({ length: 17 }, (_, i) => i - 8).every((dy) => white(x + dx, y + dy))))
+              Array.from({ length: 17 }, (_, i) => i - 8).every((dy) => base(x + dx, y + dy))))
               return { x, y, count };
           }
-          throw new Error('Template has no large white drawing area');
-        });
+          throw new Error('Template has no large area in its default color');
+        }, baseColors[name]);
         assert.ok(sample.count > 4000, `${name}: visible template`);
         await page.locator('#open-color').click();
         const pickedColor = await page.locator('.swatch[data-name="coral"]').evaluate((button) => {
@@ -100,7 +113,7 @@ const server = http.createServer((request, response) => {
       }
       if (output && width === 1440) {
         const gallery = await page.evaluate(async () => {
-          const { drawTemplate, drawingTemplates } = await import('./drawing-templates.js?v=2');
+          const { drawTemplate, drawingTemplates } = await import('./drawing-templates.js?v=3');
           const canvas = document.createElement('canvas');
           canvas.width = 1600; canvas.height = 1000;
           const ctx = canvas.getContext('2d');
@@ -120,7 +133,7 @@ const server = http.createServer((request, response) => {
         fs.writeFileSync(path.join(output, 'approved-eight.png'), Buffer.from(gallery.split(',')[1], 'base64'));
       }
       assert.deepEqual(errors, []);
-      console.log(JSON.stringify({ width, choices: 14, newTemplates: names.length, excludedRocket: true, bucketFill: true, transparentBackground: true, undo: true, errors }));
+      console.log(JSON.stringify({ width, choices: 14, newTemplates: names.length, excludedRocket: true, defaultColors: true, bucketFill: true, transparentBackground: true, undo: true, errors }));
       await page.close();
     }
   } finally {
