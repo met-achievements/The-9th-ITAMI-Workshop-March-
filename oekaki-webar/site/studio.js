@@ -10,8 +10,8 @@ import {
   clearStaffToken,
   saveStaffToken,
 } from './upload.js?v=5';
-import { drawTemplate, drawingTemplates } from './drawing-templates.js';
-import { TemplateComposition, templateLimit } from './template-composition.js?v=3';
+import { drawTemplate, drawingTemplates } from './drawing-templates.js?v=2';
+import { TemplateComposition, templateLimit } from './template-composition.js?v=4';
 import { readReceipt, saveReceipt } from './receipt.js?v=4';
 import { retryPendingRounds } from './event-ranking.js';
 import { showWorkshopPhase } from './studio-flow.js?v=1';

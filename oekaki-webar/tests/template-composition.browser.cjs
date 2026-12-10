@@ -276,7 +276,7 @@ const server = http.createServer((request, response) => {
       assert.equal(await page.locator('#active-template option').count(), 3);
       const three = await image();
       await page.locator('#choose-template').click();
-      assert.equal(await page.locator('.template-option:disabled').count(), 6);
+      assert.equal(await page.locator('.template-option:disabled').count(), 14);
       await page.locator('.template-option').first().evaluate((button) => button.click());
       assert.equal(await image(), three);
       await page.locator('#close-templates').click();
