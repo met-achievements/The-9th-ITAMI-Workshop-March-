@@ -155,10 +155,89 @@
 [data-surface='studio'] .brush-preset-label strong {font-size: 1rem;}
 [data-surface='studio'] .brush-preset-label small {font-size: .875rem; font-weight: 400; white-space: nowrap; color: var(--muted);}
 [data-surface='studio'] .brush-preset canvas {display: block; width: 100%; height: 44px; border-radius: 6px;}
-[data-surface='studio'] .brush-picker .group-title {margin-bottom: 8px;}
+[data-surface='studio'] .palette-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+[data-surface='studio'] .palette-heading .group-title {margin: 0;}
+[data-surface='studio'] #make-color {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 100px;
+  background: var(--light);
+  color: var(--ink);
+  font-size: .875rem;
+}
+[data-surface='studio'] #make-color span {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: conic-gradient(#f26c66, #f4d76a, #5fc78e, #50a7ea, #a98af0, #f26c66);
+}
 [data-surface='studio'] .brush-picker .palette {grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 10px; padding: 5px;}
 [data-surface='studio'] .brush-picker .swatch {width: 44px; min-height: 44px; justify-self: center; border-radius: 50%; background: var(--paint);}
 [data-surface='studio'] .brush-picker .swatch[aria-pressed='true'] {outline-color: var(--button); outline-offset: 3px;}
+[data-surface='studio'] .mixed-color {
+  height: 52px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+[data-surface='studio'] .color-sliders {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 0 14px;
+  margin: 8px 0 12px;
+  font-size: .875rem;
+  font-weight: 700;
+}
+[data-surface='studio'] .color-sliders input {
+  appearance: none;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--slider-track) center / 100% 12px no-repeat;
+  cursor: pointer;
+}
+[data-surface='studio'] #color-hue {
+  --slider-track: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+}
+[data-surface='studio'] .color-sliders input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+[data-surface='studio'] .color-sliders input::-webkit-slider-thumb {
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  border: 3px solid white;
+  border-radius: 50%;
+  background: var(--slider-color);
+  box-shadow: 0 0 0 1px var(--ink);
+}
+[data-surface='studio'] .color-sliders input::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  border: 3px solid white;
+  border-radius: 50%;
+  background: var(--slider-color);
+  box-shadow: 0 0 0 1px var(--ink);
+}
+[data-surface='studio'] .color-mixer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+[data-surface='studio'] .color-mixer-actions button {font-size: .875rem;}
 @keyframes brush-picker-enter {from {opacity: 0; transform: translateY(20px);} to {opacity: 1; transform: translateY(0);}}
 @media (max-width: 950px) {
   [data-surface='studio'] .studio-actions {grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);}

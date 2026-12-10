@@ -149,6 +149,43 @@ const server = http.createServer((request, response) => {
       assert.equal(await move.isEnabled(), true);
       assert.equal(await page.locator('#layer-order button:disabled').count(), 4, 'A single template has no stacking changes');
 
+      // Mixing a color previews it before applying it to both drawing tools.
+      const paintChip = page.locator('#current-color');
+      const previewChip = page.locator('#mixed-color');
+      const chipColor = (chip) => chip.evaluate((element) => getComputedStyle(element).backgroundColor);
+      const initialPaint = await chipColor(paintChip);
+      const makeColor = page.getByRole('button', { name: '色をつくる', exact: true });
+      await page.locator('#bucket').click();
+      await page.locator('#open-color').click();
+      if (touch) await makeColor.tap(); else await makeColor.click();
+      assert.equal(await chipColor(previewChip), initialPaint);
+      await range('color-hue', 299);
+      await page.locator('#color-hue').press('ArrowRight');
+      await range('color-saturation', 100);
+      await range('color-lightness', 50);
+      assert.equal(await chipColor(previewChip), 'rgb(255, 0, 255)');
+      assert.equal(await chipColor(paintChip), initialPaint, 'Adjusting the preview must not change the current paint');
+      const applyColor = page.getByRole('button', { name: 'この色を使う', exact: true });
+      if (touch) await applyColor.tap(); else await applyColor.click();
+      assert.equal(await page.locator('#brush-picker').isVisible(), false);
+      assert.deepEqual(await pressed(), ['bucket']);
+      assert.equal(await chipColor(paintChip), 'rgb(255, 0, 255)');
+      assert.equal(await page.locator('#palette [aria-pressed="true"]').count(), 0);
+      await click(246, 445);
+      assert.deepEqual(await pixel(246, 445), [255, 0, 255, 255]);
+      await page.locator('#undo').click();
+      await chooseTool('pen');
+      await stroke(65, 90, 100, 0);
+      assert.deepEqual(await pixel(100, 90), [255, 0, 255, 255]);
+      await page.locator('#undo').click();
+      await page.locator('#open-color').click();
+      await makeColor.click();
+      assert.equal(await chipColor(previewChip), 'rgb(255, 0, 255)');
+      await range('color-lightness', 0);
+      await page.getByRole('button', { name: '色選びに戻る' }).click();
+      assert.equal(await chipColor(paintChip), 'rgb(255, 0, 255)');
+      await page.locator('#close-brush-picker').click();
+
       // Bucket, pen and eraser edit the template; its colors survive transforms.
       await chooseColor('coral');
       await page.locator('#bucket').click();
