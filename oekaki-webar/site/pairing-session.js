@@ -1,4 +1,4 @@
-import { cardInventory, prepareUpload, reserveCard, slotIds, submitDrawing, workshopFolder } from './upload.js';
+import { availableCardNumbers, cardInventory, prepareUpload, reserveCard, slotIds, submitDrawing, workshopFolder } from './upload.js?v=6';
 import { saveEventRounds } from './event-ranking.js';
 import { drawingTemplates } from './drawing-templates.js?v=3';
 import { templateLimit } from './template-composition.js?v=5';
@@ -95,6 +95,32 @@ export function createWorkshopSession({ token = '', saved, readToken, onToken = 
         session.reservationTask = null;
       });
     return session.reservationTask;
+  }
+
+  async function chooseNumber(session, selection) {
+    const token = getToken();
+    if (!token) return reply(422, 'PCの「スタッフ用」でGitHubトークンを保存してください。');
+    if (selection !== undefined && !slotIds.includes(selection)) return reply(400, '01〜100番から選んでください。');
+    if (session.reservationTask) await session.reservationTask;
+    if (drawing !== session || session.state.complete || session.state.registration === 'restore') {
+      return reply(409, 'この作品の番号は変更できません。');
+    }
+    if (session.working) return reply(423, '受付の処理中です。少し待ってください。');
+
+    if (selection) session.working = true;
+    try {
+      if (!selection) {
+        const inventory = await cardInventory(token);
+        return reply(200, { available: availableCardNumbers(inventory, session.id), card: session.state.card });
+      }
+      const { slot } = await reserveCard(token, session.id, selection);
+      updateState(session, { card: slot, registration: 'reserve', numberStatus: '', numberError: '' }, {});
+      return reply(200, { card: slot });
+    } catch (error) {
+      return reply(422, error.message || '作品番号を確認できませんでした。');
+    } finally {
+      if (selection) session.working = false;
+    }
   }
 
   async function registerCard(session, input) {
@@ -312,11 +338,13 @@ export function createWorkshopSession({ token = '', saved, readToken, onToken = 
       if (action === 'ranking') return syncRanking(session, writer, input);
       if (session !== drawing.id) return reply(410);
       if (action === 'connect') return connect(writer);
+      if (action === 'number' && drawing.writer && drawing.writer === writer) return chooseNumber(drawing, input?.card);
       if (action === 'update' && writer === input?.writer) return receiveUpdate(drawing, input);
       return reply(400);
     },
     staff(session, action, input) {
       if (session !== drawing.id) return reply(410);
+      if (action === 'number') return chooseNumber(drawing, input?.card);
       if (action === 'register') return registerCard(drawing, input);
       if (action === 'import') return importDrawing(drawing, input);
       if (action === 'new') return nextDrawing();

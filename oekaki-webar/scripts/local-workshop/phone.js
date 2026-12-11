@@ -1,4 +1,5 @@
-import { drawingViewport, observeDrawing, pairedDrawing, restoreDrawingImage } from '../studio.js?v=30';
+import { drawingViewport, observeDrawing, pairedDrawing, restoreDrawingImage } from '../studio.js?v=31';
+import { installCardPicker } from '../card-picker.js';
 import { openDrawingDraft } from '../drawing-draft.js?v=2';
 import { showWorkshopPhase } from '../studio-flow.js?v=1';
 import { saveReceipt, saveRankingRelay } from '../receipt.js?v=5';
@@ -21,11 +22,13 @@ if (!writer) {
   try { sessionStorage.setItem(storageKey + ':writer', writer); } catch { /* Storage is optional. */ }
 }
 const layerDraft = openDrawingDraft(storageKey + ':' + writer, storageKey + ':layers');
-const remote = published ? (await import('../pairing-transport.js')).createRemote({ peerId, session, secret, writer }) : null;
+const remote = published ? (await import('../pairing-transport.js?v=2')).createRemote({ peerId, session, secret, writer }) : null;
 const endpoint = `/_local/state?session=${encodeURIComponent(session)}`;
 let dirty = false;
 let moved = true;
 let sending = false;
+let previewTask;
+let checkingNumber = false;
 let timer;
 let stopped = false;
 let connecting = true;
@@ -70,7 +73,31 @@ paperSlot.insertAdjacentHTML('beforebegin', `
     <span id="pan-guide">2本指で移動・拡大縮小</span>
   </div>
 `);
-$('studio-title').insertAdjacentHTML('afterend', '<strong id="local-card" class="local-card-number">作品番号 未確定</strong>');
+$('studio-title').insertAdjacentHTML('afterend', '<div class="local-card-controls"><strong id="local-card" class="local-card-number" role="status">作品番号 未確定</strong></div>');
+const cardButton = $('choose-studio-card');
+document.querySelector('.local-card-controls').append(cardButton);
+cardButton.disabled = true;
+
+installCardPicker([cardButton], async (selection) => {
+  checkingNumber = true;
+  clearTimeout(timer);
+  timer = undefined;
+  try {
+    await previewTask;
+    if (stopped || completionImage) throw new Error('作品の受付中です。');
+    const body = { card: selection };
+    const response = remote ? await remote.request('number', body) : await fetch('/_local/number?session=' + encodeURIComponent(session), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Drawing-Writer': writer },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) throw new Error(await response.text() || 'PCとの接続を確認してください。');
+    return await response.json();
+  } finally {
+    checkingNumber = false;
+    if (dirty || moved || completionImage || (pendingControl && pendingControl.id !== lastControl?.id)) schedule();
+  }
+});
 $('send').textContent = '完成';
 $('send').nextElementSibling.textContent = '作品番号で受け付けて、立体づくりを始めます。';
 $('receipt').innerHTML = `
@@ -93,8 +120,8 @@ function status(message) {
 }
 
 function schedule(delay = 70) {
-  if (!stopped && !connecting && !sending && pendingImport === importVersion && timer === undefined) {
-    timer = setTimeout(publish, delay);
+  if (!stopped && !connecting && !sending && !checkingNumber && pendingImport === importVersion && timer === undefined) {
+    timer = setTimeout(() => { previewTask = publish(); }, delay);
   }
 }
 
@@ -111,6 +138,7 @@ function showCard(state) {
   registration = state.registration || '';
   workSource = state.workSource || workSource;
   staffReady = state.staffReady ?? staffReady;
+  cardButton.hidden = registration === 'restore';
   $('local-card').textContent = card ? '作品番号 ' + card + '番'
     : state.numberStatus === 'pending' ? '作品番号を確認中'
       : state.numberStatus === 'error' ? '作品番号を確保できませんでした'
@@ -124,6 +152,7 @@ function showCompleted(image, preview) {
   completionImage = image;
   stopped = true;
   controls?.close();
+  cardButton.disabled = true;
   clearTimeout(layerTimer);
   layerDraft?.clear();
   storeDraft(image, true);
@@ -159,6 +188,7 @@ function stopOnClosedRoom(code) {
   if (!connecting && !stopped) storeDraft(canvas.toDataURL('image/png'));
   stopped = true;
   controls?.close();
+  cardButton.disabled = true;
   $('tools').disabled = true;
   status(code === 409 ? 'このQRはすでに接続中です。最初に開いたタブに戻ってください。'
     : 'このQRの受付は終了しました。続けるにはPCの新しいQRを読み取ってください。');
@@ -232,6 +262,7 @@ async function connect() {
     }
     setView(saved.viewport.x, saved.viewport.y, saved.viewport.size);
     connecting = false;
+    cardButton.disabled = false;
     $('tools').disabled = false;
     controls = remote ? remote.controls() : new EventSource(`/_local/events?session=${encodeURIComponent(session)}&controls=1`);
     controls.addEventListener('message', updateControls);

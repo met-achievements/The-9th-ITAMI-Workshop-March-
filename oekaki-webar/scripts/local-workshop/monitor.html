@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="/ui-theme.css">
     <link rel="stylesheet" href="/drawing-time-guide.css">
     <link rel="stylesheet" href="/_local/monitor.css?v=2">
-    <script type="module" src="/_local/monitor.js?v=2"></script>
+    <script type="module" src="/_local/monitor.js?v=3"></script>
   </head>
   <body data-session="{{session}}" data-monitor-key="{{monitorKey}}" data-has-token="{{hasToken}}">
     <header class="bar monitor-header">
@@ -31,6 +31,9 @@
           <div id="viewport-frame" hidden aria-hidden="true"></div>
         </div>
         <aside class="monitor-tools" aria-label="スマホのお絵かき操作">
+          <p id="monitor-card" class="monitor-card" role="status">作品番号 未確定</p>
+          <button type="button" id="choose-monitor-card" aria-haspopup="dialog">作品番号を選ぶ</button>
+          <p id="number-error" role="status" hidden></p>
           <fieldset id="phone-tool-controls" disabled>
             <legend>スマホのお絵かき</legend>
             <div class="monitor-tool-buttons">
@@ -81,8 +84,6 @@
               <input type="password" id="staff-token" autocomplete="off" spellcheck="false">
               <button class="monitor-button" name="mode" value="configure">トークンを保存</button>
               <p>描き始めると空いている作品番号が付きます。</p>
-              <p id="monitor-card" class="monitor-card" hidden></p>
-              <p id="number-error" role="status" hidden></p>
             </form>
             <form id="staff-restore-form">
               <label for="staff-card">元の作品番号（PNG復元用）</label>

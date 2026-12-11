@@ -50,12 +50,13 @@
           <li><div class="instruction-art" aria-hidden="true"><svg viewBox="0 0 160 120" fill="none"><path d="m80 14 38 22v43l-38 23-38-23V36Z" fill="#e5f78a" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="m42 36 38 23 38-23M80 59v43" stroke="currentColor" stroke-width="3"/><path d="M30 82C6 107 57 119 112 108m0 0-8-8m8 8-9 7" stroke="#254fdc" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div><h2>立体になった絵を見よう</h2><p>できあがったら、指でくるくる。<br />カードのQRからARでも見られるよ。</p></li>
         </ol>
         <p class="instructions-note">絵はひとり1枚。完成すると、絵と立体作品が公開されます。</p>
-        <div class="instructions-actions"><button type="button" id="instructions-back" class="text-button">スタートに戻る</button><button type="button" id="begin-drawing" class="primary">描きはじめる</button></div>
+        <div class="instructions-actions"><button type="button" id="instructions-back" class="text-button">スタートに戻る</button><button type="button" id="choose-instructions-card" aria-haspopup="dialog">作品番号を選ぶ</button><button type="button" id="begin-drawing" class="primary">描きはじめる</button></div>
       </section>
       <section id="studio" hidden aria-labelledby="studio-title">
         <div class="studio-heading">
           <h1 id="studio-title" tabindex="-1">お絵かきしよう</h1>
           <p id="card-status" role="status">端末設定を済ませると、描き始めにカード番号が決まります。</p>
+          <button type="button" id="choose-studio-card" aria-haspopup="dialog">作品番号を選ぶ</button>
           <div id="drawing-time-guide" class="drawing-time-guide" aria-label="お絵描き時間の目安">
             <svg class="drawing-hourglass" viewBox="0 0 120 160" role="img" aria-label="砂が落ちたら、仕上げの目安">
               <defs>
@@ -249,6 +250,19 @@
         </div>
       </form>
     </dialog>
-    <script src="studio.js?v=30" type="module"></script>
+    <dialog id="card-picker" aria-labelledby="card-picker-title">
+      <form>
+        <h2 id="card-picker-title">作品番号を選ぶ</h2>
+        <label for="chosen-card" class="form-label">空いている番号</label>
+        <select id="chosen-card" required></select>
+        <p id="card-picker-status" class="small" role="status"></p>
+        <div class="actions">
+          <button type="submit" class="primary">この番号を使う</button>
+          <button type="button" id="refresh-card-picker">空き状況を更新</button>
+          <button type="button" id="close-card-picker">閉じる</button>
+        </div>
+      </form>
+    </dialog>
+    <script src="studio.js?v=31" type="module"></script>
   </body>
 </html>

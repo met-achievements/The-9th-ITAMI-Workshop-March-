@@ -130,6 +130,15 @@ async function updateCards(key, change) {
   throw new Error('ほかの端末が受付中です。少し待ってから、もう一度お試しください。');
 }
 
+function cardAvailable({ used, cards }, owner, id, now) {
+  return !used.has(id) && !(cards[id]?.expires > now && cards[id].owner !== owner);
+}
+
+export function availableCardNumbers(inventory, owner) {
+  const now = Date.now();
+  return slotIds.filter((id) => cardAvailable(inventory, owner, id, now));
+}
+
 export function reserveCard(key, owner, preferred = '') {
   return updateCards(key, ({ used, cards }) => {
     const now = Date.now();
@@ -143,13 +152,12 @@ export function reserveCard(key, owner, preferred = '') {
     const owned = slotIds.find(
       (id) => cards[id]?.owner === owner && cards[id].expires && !used.has(id),
     );
-    const available = (id) =>
-      !used.has(id) && !(cards[id]?.expires > now && cards[id].owner !== owner);
+    const available = (id) => cardAvailable({ used, cards }, owner, id, now);
     const slot = preferred || owned || slotIds.find(available);
     if (!slot) throw new Error('すべての番号が使用済みか描画中です。');
     if (!slotIds.includes(slot) || !available(slot)) {
       const status = used.has(slot) ? '使用済み' : 'ほかの端末で描画中';
-      throw new Error(slot + '番は' + status + 'です。端末設定で空いている番号を選んでください。');
+      throw new Error(slot + '番は' + status + 'です。空いている番号を選んでください。');
     }
     if (owned === slot && cards[slot].expires - now > renewBefore)
       return { result: { slot, expires: cards[slot].expires } };
@@ -191,7 +199,7 @@ export async function submitDrawing(key, upload, owner, slot) {
       return { result: slot }; // The previous submission succeeded but its reply was lost.
     if (used.has(slot) || card?.owner !== owner || !card?.expires)
       throw new Error(
-        slot + '番を使用できません。絵は残っています。端末設定で空き番号を選んでください。',
+        slot + '番を使用できません。絵は残っています。「作品番号を選ぶ」から空き番号を選んでください。',
       );
     cards[slot] = { owner, drawing: upload.sha };
     return {

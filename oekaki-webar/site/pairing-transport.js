@@ -101,7 +101,7 @@ export function createRemote({ peerId, session, secret, writer }) {
       const timeout = setTimeout(() => {
         fail(new Error('PCから応答がありません。'));
         disconnect();
-      }, action === 'ranking' || input?.complete ? 60000 : 12000);
+      }, action === 'ranking' || action === 'number' || input?.complete ? 60000 : 12000);
       pending.set(id, {
         fail,
         receive(result) {

@@ -109,6 +109,7 @@ const server = createServer(async (request, response) => {
       if (request.headers.origin !== 'http://' + request.headers.host) return respond(response, 403);
       const writer = request.headers['x-drawing-writer'];
       if (route === '/_local/ranking') return reply(response, await room.phone(session, 'ranking', writer, await readJson(request)));
+      if (route === '/_local/number' && writer) return reply(response, await room.phone(session, 'number', writer, await readJson(request)));
       if (route === '/_local/state' && active) {
         const update = await readJson(request);
         return reply(response, await room.phone(session, 'update', update?.writer, update));
@@ -116,7 +117,7 @@ const server = createServer(async (request, response) => {
       if (!isPc || request.headers['x-monitor-key'] !== monitorKey) return respond(response, active ? 403 : 410);
       if (!active) return respond(response, 410);
       const action = route.slice('/_local/'.length);
-      if (!route.startsWith('/_local/') || !['new', 'register', 'import', 'control'].includes(action)) return respond(response, 404);
+      if (!route.startsWith('/_local/') || !['new', 'register', 'import', 'control', 'number'].includes(action)) return respond(response, 404);
       return reply(response, await room.staff(session, action, action === 'new' ? undefined : await readJson(request)));
     }
     if (request.method !== 'GET') return respond(response, 405);

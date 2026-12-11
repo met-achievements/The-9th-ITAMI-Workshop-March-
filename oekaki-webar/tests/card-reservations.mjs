@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
+import { createWorkshopSession, key } from '../site/pairing-session.js';
 import {
   cardInventory,
   prepareUpload,
@@ -119,4 +120,39 @@ test('two stations reserve, switch, expire, and submit cards against competing c
   assert.equal(await submitDrawing('key', nextDrawing, 'next-visitor', first.slot), first.slot);
   assert.equal((await cardInventory('key')).used.get(first.slot), nextDrawing.sha);
   await assert.rejects(submitDrawing('key', drawing, 'A', first.slot), /使用できません/);
+
+  await t.test('the PC and phone can change the same reservation before completion', async () => {
+    const room = createWorkshopSession({ token: 'key' });
+    const writer = key();
+    const session = room.session;
+    const changes = [];
+    room.subscribe((topic, state) => { if (topic === 'phone') changes.push(state.card); });
+    const pcNumber = (card) => room.staff(session, 'number', { card });
+    const phoneNumber = (card) => room.phone(session, 'number', writer, { card });
+    const update = { writer, viewport: { x: 0, y: 0, size: 1 }, started: true };
+
+    assert.equal((await phoneNumber('42')).status, 400);
+    assert.equal((await pcNumber('42')).body.card, '42');
+    await room.phone(session, 'connect', writer);
+    await room.phone(session, 'update', writer, update);
+    const { available, card } = (await phoneNumber()).body;
+    assert.equal(card, '42');
+    assert.ok(available.includes('42'));
+    assert.ok(!available.includes('01'));
+    assert.ok(!available.includes('06'));
+    assert.equal((await phoneNumber('01')).status, 422);
+    assert.equal(room.snapshot('monitor').card, '42');
+    assert.equal((await phoneNumber('100')).body.card, '100');
+    assert.equal(changes.at(-1), '100');
+    assert.equal(room.snapshot('monitor').card, '100');
+    assert.equal((await cardInventory('key')).cards['42'], undefined);
+
+    const result = await room.phone(session, 'update', writer, {
+      ...update, complete: true, image: 'data:image/png;base64,iVBORw0KGgo=',
+    });
+    assert.equal(result.body.card, '100');
+    assert.ok((await cardInventory('key')).used.has('100'));
+    assert.equal((await pcNumber('42')).status, 409);
+    assert.equal((await phoneNumber('42')).status, 409);
+  });
 });

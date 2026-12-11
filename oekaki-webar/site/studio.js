@@ -2,6 +2,7 @@ import { drawingColors } from './drawing-palette.js';
 import {
   slotIds,
   cardInventory,
+  availableCardNumbers,
   prepareUpload,
   submitDrawing,
   reserveCard,
@@ -10,7 +11,8 @@ import {
   storedToken,
   clearStaffToken,
   saveStaffToken,
-} from './upload.js?v=5';
+} from './upload.js?v=6';
+import { installCardPicker } from './card-picker.js';
 import { drawTemplate, drawingTemplates } from './drawing-templates.js?v=3';
 import { TemplateComposition, templateLimit } from './template-composition.js?v=5';
 import { readReceipt, saveReceipt } from './receipt.js?v=5';
@@ -136,6 +138,7 @@ function drawingActivity() {
     saveDraft();
   }
   activityObserver?.();
+  if (localPhone) return;
   const token = currentToken();
   if (!token || acquiring || busy || Date.now() < retryAfter) return;
   if (lease && lease.expires - Date.now() > renewBefore) return;
@@ -857,6 +860,22 @@ function openSettings() {
   refreshSlots();
 }
 $('setup').onclick = openSettings;
+if (!localPhone) {
+  installCardPicker([$('choose-instructions-card'), $('choose-studio-card')], async (selection) => {
+    const token = currentToken();
+    if (!token) throw new Error('先に「端末設定」でGitHubトークンを保存してください。');
+    if (!selection) {
+      const inventory = await cardInventory(token);
+      return { available: availableCardNumbers(inventory, owner), card: lease?.slot };
+    }
+    if (acquiring) await acquiring.catch(() => {});
+    if (busy || submittedCard) throw new Error('作品の受付中です。');
+    await claim(token, selection);
+    preferred = selection;
+    draftDirty = true;
+    saveDraft();
+  });
+}
 $('close').onclick = () => settings.close();
 settings.addEventListener('cancel', (event) => {
   if (editingSettings) event.preventDefault();

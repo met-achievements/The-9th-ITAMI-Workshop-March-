@@ -16,6 +16,9 @@ test('the Pages build exposes the same settings and phone drawing entry points',
   assert.match(published.ordinaryStudio, /wss:\/\/0\.peerjs\.com/);
   assert.match(published.studio, /src="\.\/pairing\/phone\.js\?v=\d+"/);
   assert.match(published.monitor, /id="drawing-time-guide"/);
+  for (const view of [published.ordinaryStudio, published.studio, published.monitor, local.monitor]) {
+    assert.equal([...view.matchAll(/id="card-picker"/g)].length, 1);
+  }
   assert.match(local.studio, /src="\/_local\/phone\.js\?v=\d+"/);
   assert.doesNotMatch(local.ordinaryStudio, /0\.peerjs\.com/);
 });

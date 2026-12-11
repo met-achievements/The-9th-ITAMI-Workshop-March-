@@ -4,6 +4,7 @@ import { drawingColors } from '../drawing-palette.js';
 import { publishedWorkLink, watchWorkshopWork } from '../work-catalog.js';
 import qrcode from '../vendor/workshop-qrcode.mjs';
 import { templateLimit } from '../template-composition.js?v=5';
+import { installCardPicker } from '../card-picker.js';
 
 const $ = (id) => document.getElementById(id);
 const host = document.body.hasAttribute('data-published-monitor') ? (window.parent === window ? null : window.parent.workshopPairing) : undefined;
@@ -104,7 +105,7 @@ function render({ data }) {
   $('next-drawing').textContent = complete ? '次のおえかき' : '接続をやり直す';
   $('save-png').hidden = !complete;
   if (complete) $('save-png').href = image;
-  $('monitor-card').hidden = false;
+  $('choose-monitor-card').hidden = complete || registration === 'restore';
   const cardLabel = card ? '作品番号 ' + card + '番'
     : numberStatus === 'pending' ? '作品番号を確認中'
       : (state.staffReady ?? (hasToken === true || hasToken === 'true')) ? '作品番号 未確定' : '作品番号の受付設定が必要です';
@@ -139,7 +140,10 @@ async function pcAction(action, body) {
     body: body && JSON.stringify(body),
   });
   if (!response.ok) throw new Error(await response.text() || 'PCの画面を再読み込みしてください。');
+  return response;
 }
+
+installCardPicker([$('choose-monitor-card')], async (card) => (await pcAction('number', { card })).json());
 
 $('next-drawing').addEventListener('click', async () => {
   $('next-drawing').disabled = true;

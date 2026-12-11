@@ -4,6 +4,8 @@ html[data-local-phone] .bar nav,
 html[data-local-phone] :is(#show-instructions, #drawing-time-guide, #drawing-time-note) { display: none; }
 html[data-local-phone] .wrap { width: min(100%, 620px); }
 .local-card-number { color: var(--accent); font-size: .8rem; font-weight: 750; white-space: nowrap; }
+.local-card-controls { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.local-card-controls button { padding: 4px 7px; font-size: .75rem; white-space: nowrap; }
 
 html[data-local-phone][data-phase='studio'],
 html[data-local-phone][data-phase='studio'] body {
