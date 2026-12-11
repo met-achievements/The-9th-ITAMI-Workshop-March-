@@ -1,6 +1,5 @@
 import { slot, currentWork, asset } from './slot.js?v=3';
-import { publishedWorkLink } from '../work-catalog.js';
-import { clearReceipt, readGameDrawing, readRankingRelay, readReceipt } from '../receipt.js?v=5';
+import { clearReceipt, openPairedCamera, readGameDrawing, readRankingRelay, readReceipt } from '../receipt.js?v=6';
 import { personalBests, queueRound, retryPendingRounds, syncEventRounds } from '../event-ranking.js?v=2';
 import { storedToken } from '../upload.js?v=5';
 const $ = (id) => document.getElementById(id);
@@ -67,9 +66,16 @@ gameDialog.addEventListener('close', () => {
 if (rankingRelay) {
   markerButton.removeAttribute('aria-haspopup');
 }
-markerButton.addEventListener('click', () => {
+markerButton.addEventListener('click', async () => {
   if (rankingRelay) {
-    location.assign(publishedWorkLink(slot, 'ar'));
+    markerButton.disabled = true;
+    try {
+      await openPairedCamera(rankingRelay);
+    } catch {
+      $('message').textContent = 'PCとの通信を確認して、もう一度「カードにかざす」を押してください。';
+    } finally {
+      markerButton.disabled = false;
+    }
     return;
   }
   $('card-marker').src = asset('marker.png');

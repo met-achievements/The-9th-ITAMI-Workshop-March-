@@ -1,6 +1,9 @@
+import { publishedWorkLink } from './work-catalog.js';
+
 const receiptKey = 'oekaki-webar:submitted-card';
 const drawingKey = 'oekaki-webar:game-drawing';
 const relayPrefix = 'oekaki-webar:ranking-relay:';
+const endedReceptionKey = 'oekaki-webar:ended-reception';
 
 export function readReceipt() {
   try {
@@ -46,6 +49,41 @@ export function readRankingRelay(card) {
     } catch { /* Another storage may still be available. */ }
   }
   return null;
+}
+
+export async function endPhoneReception(relay) {
+  let remote;
+  try {
+    let response;
+    if (relay.secret) {
+      const { createRemote } = await import('./pairing-transport.js?v=3');
+      remote = createRemote(relay);
+      response = await remote.request('finish');
+    } else {
+      response = await fetch('/_local/finish?session=' + encodeURIComponent(relay.session), {
+        method: 'POST',
+        headers: { 'X-Drawing-Writer': relay.writer },
+        signal: AbortSignal.timeout(10000),
+      });
+    }
+    if (!response.ok && response.status !== 410) {
+      throw new Error(await response.text() || 'PCとの接続を終了できませんでした。');
+    }
+    try { sessionStorage.setItem(endedReceptionKey, relay.session); }
+    catch { /* The PC still records the end of the connection. */ }
+  } finally {
+    remote?.close();
+  }
+}
+
+export function phoneReceptionEnded(session) {
+  try { return sessionStorage.getItem(endedReceptionKey) === session; }
+  catch { return false; }
+}
+
+export async function openPairedCamera(relay) {
+  if (!relay.secret) await endPhoneReception(relay);
+  location.assign(publishedWorkLink(relay.card, 'ar', { paired: Boolean(relay.secret) }));
 }
 
 export function readGameDrawing(card) {

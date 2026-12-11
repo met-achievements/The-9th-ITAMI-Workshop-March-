@@ -4,15 +4,16 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <title>カードにかざす | おえかき立体工房</title>
-    <link rel="stylesheet" href="ar.css?v=3" />
+    <link rel="stylesheet" href="ar.css?v=4" />
     <link rel="stylesheet" href="../ui-theme.css?v=2" />
   </head>
   <body>
     <video id="camera" autoplay muted playsinline></video>
     <canvas id="charms" aria-hidden="true"></canvas>
+    <button id="end-camera" type="button">おわる</button>
     <div class="overlay">
-      <p id="status" role="status">作品を確認しています…</p>
+      <p id="status" role="status" tabindex="-1">作品を確認しています…</p>
     </div>
-    <script type="module" src="ar.js?v=6"></script>
+    <script type="module" src="ar.js?v=7"></script>
   </body>
 </html>

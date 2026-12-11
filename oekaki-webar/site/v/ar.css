@@ -23,10 +23,24 @@ body {
 .overlay {
   position: fixed;
   z-index: 20;
-  top: max(12px, env(safe-area-inset-top));
+  top: calc(max(10px, env(safe-area-inset-top)) + 54px);
   left: 12px;
   right: 12px;
   pointer-events: none;
+}
+#end-camera {
+  position: fixed;
+  z-index: 21;
+  top: max(10px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 1px solid #bac8df;
+  border-radius: 9px;
+  background: #fff;
+  color: #142f77;
+  font: inherit;
+  font-weight: 700;
 }
 .overlay p {
   width: fit-content;

@@ -2,7 +2,7 @@ import { drawingViewport, observeDrawing, pairedDrawing, restoreDrawingImage } f
 import { installCardPicker } from '../card-picker.js';
 import { openDrawingDraft } from '../drawing-draft.js?v=2';
 import { showWorkshopPhase } from '../studio-flow.js?v=1';
-import { saveReceipt, saveRankingRelay } from '../receipt.js?v=5';
+import { endPhoneReception, openPairedCamera, phoneReceptionEnded, saveReceipt, saveRankingRelay } from '../receipt.js?v=6';
 import { publishedWorkLink, watchWorkshopWork } from '../work-catalog.js';
 
 const $ = (id) => document.getElementById(id);
@@ -39,6 +39,7 @@ let initialRequest = false;
 let connectTimer;
 const presenceTimer = remote ? setInterval(() => { if (!document.hidden) schedule(); }, 4500) : undefined;
 let completionImage = '';
+let phoneEnded = false;
 let card = '';
 let registration = '';
 let workSource = '';
@@ -108,9 +109,11 @@ $('send').textContent = '完成';
 $('send').nextElementSibling.textContent = '作品番号で受け付けて、立体づくりを始めます。';
 $('receipt').innerHTML = `
   <div id="local-result">
+    <button id="end-phone" type="button" hidden>おわる</button>
     <h1 id="local-result-title" tabindex="-1" aria-live="polite">絵が完成しました</h1>
     <p id="local-result-card" class="local-card-number" hidden></p>
     <p id="local-result-note" hidden>この絵はPNGで保存できます。作品番号の受付は行われていません。</p>
+    <p id="end-phone-status" role="status"></p>
     <img id="local-finished-image" alt="完成したおえかき">
     <div class="actions">
       <a id="local-play" class="button primary" hidden>クリスマス工房で遊ぶ</a>
@@ -120,6 +123,35 @@ $('receipt').innerHTML = `
     </div>
   </div>
 `;
+
+const receiptConnection = () => ({ card, session, writer, ...(published ? { peerId, secret } : {}) });
+const endPhone = $('end-phone');
+const endPhoneStatus = $('end-phone-status');
+endPhone.addEventListener('click', async () => {
+  endPhone.disabled = true;
+  endPhoneStatus.textContent = 'PCとの接続を終了しています…';
+  try {
+    await endPhoneReception(receiptConnection());
+    phoneEnded = true;
+    storeDraft(completionImage, true);
+    endPhoneStatus.textContent = 'PCとの接続を終了しました。';
+    endPhone.hidden = true;
+  } catch {
+    endPhoneStatus.textContent = 'PCとの接続を終了できませんでした。もう一度「おわる」を押してください。';
+    endPhone.disabled = false;
+  }
+});
+
+if (!published) $('local-scan').addEventListener('click', async (event) => {
+  event.preventDefault();
+  try {
+    await openPairedCamera(receiptConnection());
+    phoneEnded = true;
+    storeDraft(completionImage, true);
+  } catch {
+    endPhoneStatus.textContent = 'PCとの通信を確認して、もう一度「カードにかざす」を押してください。';
+  }
+});
 
 const phoneStatus = $('card-status');
 phoneStatus.insertAdjacentHTML('afterend', '<button type="button" id="retry-phone" hidden>PCにつなぎ直す</button>');
@@ -153,7 +185,7 @@ function schedule(delay = 70) {
 function storeDraft(image, complete = false) {
   try {
     sessionStorage.setItem(storageKey + ':draft', JSON.stringify({
-      image, viewport: view, complete, card, registration, workSource, importVersion, started: drawingStarted,
+      image, viewport: view, complete, card, registration, workSource, importVersion, started: drawingStarted, phoneEnded,
     }));
   } catch { /* The PC can still restore the last synchronized image. */ }
 }
@@ -162,6 +194,7 @@ function showCard(state) {
   card = state.card || '';
   registration = state.registration || '';
   workSource = state.workSource || workSource;
+  phoneEnded = state.phoneEnded ?? phoneEnded;
   staffReady = state.staffReady ?? staffReady;
   cardButton.hidden = registration === 'restore';
   $('local-card').textContent = card ? '作品番号 ' + card + '番'
@@ -175,6 +208,7 @@ function showCard(state) {
 
 function showCompleted(image, preview) {
   completionImage = image;
+  phoneEnded ||= phoneReceptionEnded(session);
   stopped = true;
   clearInterval(presenceTimer);
   controls?.close();
@@ -194,7 +228,9 @@ function showCompleted(image, preview) {
     $('local-work').href = work;
     $('local-play').href = work + '&play=1';
     $('local-work').hidden = $('local-play').hidden = false;
-    $('local-scan').href = publishedWorkLink(number, 'ar');
+    $('local-scan').href = publishedWorkLink(number, 'ar', { paired: published });
+    endPhone.hidden = phoneEnded;
+    if (phoneEnded) endPhoneStatus.textContent = 'PCとの接続を終了しました。';
     stopWorkWatch = watchWorkshopWork(number, workSource, (state) => {
       const ready = state === 'ready';
       $('local-result-title').textContent = ready ? '立体ができました！' : state === 'failed' ? '立体化の確認が必要です' : '絵が完成しました';

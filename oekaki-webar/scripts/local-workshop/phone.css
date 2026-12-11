@@ -136,6 +136,14 @@ html[data-local-phone] .studio-tool-rail button {
   border: 1px solid var(--line);
   border-radius: 6px;
 }
+#end-phone {
+  position: absolute;
+  top: max(6px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  min-height: 44px;
+  z-index: 1;
+}
+#end-phone-status:empty { display: none; }
 @media (max-width: 370px) {
   #pan-guide { display: none; }
 }

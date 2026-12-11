@@ -1,6 +1,6 @@
 import qrcode from './vendor/workshop-qrcode.mjs';
 import { saveStaffToken, storedToken } from './upload.js';
-import { createWorkshopSession, key, messageLimit, validId } from './pairing-session.js?v=4';
+import { createWorkshopSession, key, messageLimit, validId } from './pairing-session.js?v=5';
 import { createPeer, pairingResponse } from './pairing-transport.js';
 
 export function createHost() {
@@ -46,7 +46,7 @@ export function createHost() {
   });
 
   function setInvitation() {
-    const url = new URL('./pairing-draw.html?v=4', location.href);
+    const url = new URL('./pairing-draw.html?v=5', location.href);
     url.hash = [peerId, room.session, secret].join('.');
     const image = qrcode(0, 'M');
     image.addData(url.href);
@@ -70,6 +70,12 @@ export function createHost() {
       checkpointTimer ??= setTimeout(checkpoint, 1000);
     }
     if (topic === 'phone') send(activeChannel, { type: 'phone', state });
+    if (topic === 'finished') {
+      clearTimeout(presenceTimer);
+      const previous = activeChannel;
+      activeChannel = undefined;
+      previous?.close();
+    }
     if (topic === 'new' || topic === 'reset') {
       if (topic === 'new') {
         const now = Date.now();
@@ -135,7 +141,7 @@ export function createHost() {
           return;
         }
         const result = await room.phone(session, action, writer, input);
-        if (!ranking && result.status < 300 && proof === secret) {
+        if (!ranking && action !== 'finish' && result.status < 300 && proof === secret) {
           if (channel.open && activeChannel !== channel) {
             const previous = activeChannel;
             connected = { session, writer };

@@ -154,6 +154,15 @@ test('two stations reserve, switch, expire, and submit cards against competing c
     assert.ok((await cardInventory('key')).used.has('100'));
     assert.equal((await pcNumber('42')).status, 409);
     assert.equal((await phoneNumber('42')).status, 409);
+    assert.equal((await room.phone(session, 'finish', key())).status, 403);
+    assert.equal((await room.phone(session, 'finish', writer)).status, 204);
+    assert.equal(room.snapshot('monitor').connected, false);
+    assert.equal(room.snapshot('monitor').phoneEnded, true);
+    assert.equal(room.snapshot('monitor').card, '100');
+    assert.equal((await room.phone(session, 'connect', writer)).status, 410);
+    const restored = createWorkshopSession({ saved: structuredClone(room.checkpoint()) });
+    assert.equal(restored.snapshot('monitor').connected, false);
+    assert.equal((await restored.phone(session, 'connect', writer)).status, 410);
     assert.equal((await room.staff(session, 'reset')).status, 409);
     assert.equal((await room.staff(session, 'new')).status, 204);
     assert.notEqual(room.session, session);

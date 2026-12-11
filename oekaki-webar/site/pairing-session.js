@@ -20,7 +20,7 @@ export function createWorkshopSession({ token = '', saved, readToken, onToken = 
       state: {
         image: '', viewport: fullView, connected: false, complete: false, started: false, startedAt: null, workSource: '',
         card: '', registration: '', drawingFile: '', importVersion: 0, recovered: false,
-        numberStatus: '', numberError: '', tools: null, control: null, controlError: '',
+        numberStatus: '', numberError: '', tools: null, control: null, controlError: '', phoneEnded: false,
       },
     };
   }
@@ -33,7 +33,7 @@ export function createWorkshopSession({ token = '', saved, readToken, onToken = 
     }
     drawing.id = saved.id;
     if (validId.test(saved.writer)) drawing.writer = saved.writer;
-    drawing.state = { ...drawing.state, ...saved.state, connected: saved.state.complete === true };
+    drawing.state = { ...drawing.state, ...saved.state, connected: saved.state.complete === true && !saved.state.phoneEnded };
     if (drawing.state.numberStatus === 'pending') drawing.state.numberStatus = '';
     if (drawing.state.registration === 'restore') drawing.sourceSha = saved.sourceSha || '';
     if (drawing.state.complete) allowRanking(drawing);
@@ -333,7 +333,7 @@ export function createWorkshopSession({ token = '', saved, readToken, onToken = 
     },
     get hasToken() { return Boolean(getToken()); },
     isWriter(session, writer) {
-      return session === drawing.id && Boolean(drawing.writer) && drawing.writer === writer;
+      return session === drawing.id && !drawing.state.phoneEnded && Boolean(drawing.writer) && drawing.writer === writer;
     },
     disconnect(session, writer) {
       if (session === drawing.id && drawing.writer === writer && drawing.state.connected && !drawing.state.complete) {
@@ -351,7 +351,14 @@ export function createWorkshopSession({ token = '', saved, readToken, onToken = 
     },
     phone(session, action, writer, input) {
       if (action === 'ranking') return syncRanking(session, writer, input);
-      if (session !== drawing.id) return reply(410);
+      if (session !== drawing.id || drawing.state.phoneEnded) return reply(410);
+      if (action === 'finish') {
+        if (!drawing.writer || drawing.writer !== writer) return reply(403);
+        if (!drawing.state.complete) return reply(409, '作品を完成させてから接続を終了してください。');
+        updateState(drawing, { connected: false, phoneEnded: true });
+        notify('finished');
+        return reply(204);
+      }
       if (action === 'connect') return connect(writer);
       if (action === 'number' && drawing.writer && drawing.writer === writer) return chooseNumber(drawing, input?.card);
       if (action === 'update' && writer === input?.writer) return receiveUpdate(drawing, input);

@@ -1,9 +1,10 @@
 const workshop = 'https://met-achievements.github.io/The-9th-ITAMI-Workshop-March-/oekaki-webar/';
 
-export function publishedWorkLink(card, mode = '3d') {
+export function publishedWorkLink(card, mode = '3d', { paired = false } = {}) {
   const target = new URL(mode === 'ar' ? 'v/ar.html' : 'v/', workshop);
   target.searchParams.set('id', card);
   if (mode === '3d') target.searchParams.set('view', '3d');
+  if (mode === 'ar' && paired) target.searchParams.set('paired', '1');
   return target.href;
 }
 

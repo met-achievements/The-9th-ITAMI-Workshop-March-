@@ -1,9 +1,12 @@
 import { cardNumber, slot, workCatalog } from './slot.js?v=2';
 import { charmScene } from './charm-scene.js?v=3';
+import { endPhoneReception, readRankingRelay } from '../receipt.js?v=6';
 
 const status = document.getElementById('status');
 const video = document.getElementById('camera');
 const overlay = document.getElementById('charms');
+const endButton = document.getElementById('end-camera');
+const pairing = new URLSearchParams(location.search).get('paired') === '1' ? readRankingRelay(slot) : null;
 const viewerPaths = new Set([
   new URL('./', location.href).href,
   'https://bpm82.github.io/oekaki-webar/v/', // URL on existing printed cards
@@ -64,6 +67,24 @@ function fail(message) {
   tell(message);
 }
 
+endButton.addEventListener('click', async () => {
+  endButton.disabled = true;
+  stop();
+  overlay.hidden = true;
+  try {
+    if (pairing?.secret) {
+      tell('PCとの接続を終了しています…');
+      await endPhoneReception(pairing);
+    }
+    tell(pairing?.secret ? 'カメラとPCとの接続を終了しました。' : 'カメラを終了しました。');
+    endButton.hidden = true;
+    status.focus();
+  } catch {
+    tell('カメラを終了しました。PCとの接続を終了するには、もう一度「おわる」を押してください。');
+    endButton.disabled = false;
+  }
+});
+
 async function startCamera() {
   if (!navigator.mediaDevices?.getUserMedia) {
     fail('カメラを使えるブラウザで、このカードのURLを開いてください。');
@@ -85,6 +106,7 @@ async function startCamera() {
     fail('カメラを開けませんでした。カメラの利用を許可して、ページを開き直してください。');
     return;
   }
+  if (closed) return;
   const cameraError = () => fail('カメラが停止しました。ページを開き直してください。');
   stream.getVideoTracks()[0].addEventListener('ended', cameraError);
   video.addEventListener('error', cameraError);

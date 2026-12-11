@@ -120,7 +120,8 @@ function render({ data }) {
   frame.left = `${100 * viewport.x}%`;
   frame.top = `${100 * viewport.y}%`;
   frame.width = frame.height = `${100 * viewport.size}%`;
-  updateStatus(complete ? (registration === 'registered' ? 'GitHubに絵を保存しました' : 'おえかきが完成しました')
+  updateStatus(complete ? (state.phoneEnded ? 'スマホとの接続を終了しました'
+    : registration === 'registered' ? 'GitHubに絵を保存しました' : 'おえかきが完成しました')
     : connected ? 'スマホと接続中'
       : claimed ? '接続が切れました。別のタブでつなぐときは、QRを作り直してください。'
         : 'スマホの接続を待っています');

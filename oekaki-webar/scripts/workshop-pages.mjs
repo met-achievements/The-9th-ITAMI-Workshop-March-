@@ -9,7 +9,7 @@ export function workshopPages(studioPage, monitorPage, published = false) {
     .replace('</body>', () => cardPicker + '\n  </body>');
   const ordinaryStudio = (published ? studioPage.replace("https://api.github.com;", "https://api.github.com https://0.peerjs.com wss://0.peerjs.com;") : studioPage)
     .replace('</head>', `  <link rel="stylesheet" href="${assetPath}mode-entry.css?v=2">
-      <script type="module" src="${assetPath}mode-entry.js?v=4"></script>
+      <script type="module" src="${assetPath}mode-entry.js?v=5"></script>
     </head>`)
     .replace('<button type="button" id="start-workshop" class="primary">スタート</button>', `<div class="welcome-actions">
           <button type="button" id="start-workshop" class="primary">スタート</button>
@@ -20,7 +20,7 @@ export function workshopPages(studioPage, monitorPage, published = false) {
         <button type="button" data-open-phone aria-haspopup="dialog">スマホで描く</button>
         <p id="setup-phone-status" class="small" role="status" hidden></p>`)
     .replace('</body>', `  <dialog id="local-pc-monitor" aria-label="スマホ接続モニター"
-          data-monitor-url="${published ? './pairing-monitor.html?v=4' : '/monitor'}">
+          data-monitor-url="${published ? './pairing-monitor.html?v=5' : '/monitor'}">
         <iframe title="絵の全体を見るモニター画面"></iframe>
       </dialog>
     </body>`);
@@ -29,8 +29,8 @@ export function workshopPages(studioPage, monitorPage, published = false) {
     .replace('data-phase="start"', 'data-phase="studio" data-local-phone')
     .replace(/<a class="brand" href="\.\/">(.*?)<\/a>/, '<span class="brand">$1</span>')
     .replace("connect-src 'self' https://api.github.com", published ? "connect-src 'self' https://0.peerjs.com wss://0.peerjs.com" : "connect-src 'self'; frame-src 'self'")
-    .replace('</head>', `  <link rel="stylesheet" href="${assetPath}phone.css?v=5">\n  </head>`)
+    .replace('</head>', `  <link rel="stylesheet" href="${assetPath}phone.css?v=6">\n  </head>`)
     .replace(/<script src="studio\.js[^"]*" type="module"><\/script>/,
-      `<script src="${assetPath}phone.js?v=4" type="module"></script>`);
+      `<script src="${assetPath}phone.js?v=5" type="module"></script>`);
   return { ordinaryStudio, studio, monitor };
 }

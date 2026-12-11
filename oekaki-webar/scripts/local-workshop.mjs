@@ -32,6 +32,11 @@ let invite = key();
 let phoneStream;
 const listeners = { monitor: new Set(), phone: new Set() };
 room.subscribe((topic, data) => {
+  if (topic === 'finished') {
+    phoneStream = undefined;
+    for (const response of listeners.phone) response.end();
+    return;
+  }
   if (topic === 'new' || topic === 'reset') {
     invite = key();
     phoneStream = undefined;
@@ -115,6 +120,7 @@ const server = createServer(async (request, response) => {
       if (request.headers.origin !== 'http://' + request.headers.host) return respond(response, 403);
       const writer = request.headers['x-drawing-writer'];
       if (route === '/_local/ranking') return reply(response, await room.phone(session, 'ranking', writer, await readJson(request)));
+      if (route === '/_local/finish') return reply(response, await room.phone(session, 'finish', writer));
       if (route === '/_local/number' && writer) return invited
         ? reply(response, await room.phone(session, 'number', writer, await readJson(request))) : respond(response, 410);
       if (route === '/_local/state') {
