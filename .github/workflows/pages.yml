@@ -48,6 +48,11 @@ jobs:
       - name: Publish the numbered asset folders
         working-directory: oekaki-webar
         run: python3 scripts/build_site.py ../public/oekaki-webar
+      - name: Publish smartphone pairing pages
+        run: |
+          npm pack peerjs@1.5.5 --pack-destination "$RUNNER_TEMP" --silent
+          tar -xzf "$RUNNER_TEMP/peerjs-1.5.5.tgz" -C "$RUNNER_TEMP" package/dist/peerjs.min.js package/LICENSE
+          node oekaki-webar/scripts/build-phone-pairing.mjs public/oekaki-webar "$RUNNER_TEMP/package/dist/peerjs.min.js" "$RUNNER_TEMP/package/LICENSE"
       - name: Bundle the AR viewer libraries on the same site
         working-directory: public/oekaki-webar
         run: |
@@ -64,6 +69,8 @@ jobs:
           test -s public/index.html
           cmp christmas-snow-globe/index.html public/christmas-snow-globe/index.html
           test -s public/oekaki-webar/index.html
+          test -s public/oekaki-webar/pairing-draw.html
+          test -s public/oekaki-webar/pairing-monitor.html
           test -s public/oekaki-webar/cards/index.html
           test -s public/oekaki-webar/v/ar.html
           test -s public/oekaki-webar/christmas-game/index.html

@@ -6,8 +6,18 @@ const monitor = document.getElementById('local-pc-monitor');
 const frame = monitor.querySelector('iframe');
 let events;
 let previousPairing;
+const published = openPairedMonitor.getAttribute('href') !== '/monitor';
+let host;
 
 function openMonitor() {
+  if (published) {
+    if (!monitor.open) {
+      frame.src = openPairedMonitor.href;
+      monitor.showModal();
+      frame.focus();
+    }
+    return;
+  }
   const inStudio = document.documentElement.dataset.phase === 'studio';
   const editingToken = Boolean(document.getElementById('token').value);
   if (!inStudio && !editingToken) {
@@ -25,7 +35,26 @@ openPairedMonitor.addEventListener('click', (event) => {
   openMonitor();
 });
 
+async function startHostedPairing() {
+  if (host) return;
+  try {
+    const { createHost } = await import('../pairing-host.js');
+    if (!host) host = createHost({ qr, status, openPairedMonitor, openMonitor });
+  } catch {
+    status.textContent = '接続を準備できませんでした。端末設定を開き直してください。';
+  }
+}
+
+if (published) {
+  try { if (sessionStorage.getItem('oekaki-webar:public-pairing')) startHostedPairing(); }
+  catch { /* The staff can still open the pairing QR. */ }
+}
+
 settings.addEventListener('toggle', () => {
+  if (published) {
+    if (settings.open) startHostedPairing();
+    return;
+  }
   if (!settings.open) {
     events?.close();
     events = undefined;

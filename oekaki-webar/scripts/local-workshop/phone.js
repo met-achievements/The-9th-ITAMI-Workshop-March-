@@ -6,7 +6,10 @@ const $ = (id) => document.getElementById(id);
 const canvas = $('sheet');
 const paper = canvas.closest('.paper');
 const { view, setView, zoom, minimumSize } = drawingViewport;
-const session = new URL(location.href).searchParams.get('session');
+const published = location.pathname.endsWith('/pairing-draw.html');
+const [peerId, roomId, secret] = location.hash.slice(1).split('.');
+const session = published ? roomId : new URL(location.href).searchParams.get('session');
+const siteRoot = published ? './' : '/';
 const storageKey = 'local-workshop:' + session;
 let writer;
 try { writer = sessionStorage.getItem(storageKey + ':writer'); } catch { /* Storage is optional. */ }
@@ -15,6 +18,7 @@ if (!writer) {
     byte.toString(16).padStart(2, '0')).join('');
   try { sessionStorage.setItem(storageKey + ':writer', writer); } catch { /* Storage is optional. */ }
 }
+const remote = published ? (await import('../pairing-transport.js')).createRemote({ peerId, session, secret, writer }) : null;
 const endpoint = `/_local/state?session=${encodeURIComponent(session)}`;
 let dirty = false;
 let moved = true;
@@ -98,10 +102,10 @@ function showCompleted(image, preview) {
   $('local-download').href = image;
   if (card && ['registered', 'restore'].includes(registration)) {
     const number = card;
-    saveRankingRelay(number, session, writer);
+    saveRankingRelay(number, session, writer, published ? { peerId, secret } : undefined);
     saveReceipt(number, '', preview);
     if (!preview) finished.decode().then(() => saveReceipt(number, '', finished)).catch(() => {});
-    const work = '/v/?id=' + number + '&view=3d';
+    const work = siteRoot + 'v/?id=' + number + '&view=3d';
     $('local-work').href = work;
     $('local-play').href = work + '&play=1';
     $('local-work').hidden = $('local-play').hidden = false;
@@ -158,7 +162,7 @@ async function connect() {
     return;
   }
   try {
-    const response = await fetch(endpoint, { headers: { 'X-Drawing-Writer': writer } });
+    const response = remote ? await remote.request('connect') : await fetch(endpoint, { headers: { 'X-Drawing-Writer': writer } });
     if (response.status === 409 || response.status === 410) {
       stopOnClosedRoom(response.status);
       return;
@@ -180,7 +184,7 @@ async function connect() {
     setView(saved.viewport.x, saved.viewport.y, saved.viewport.size);
     connecting = false;
     $('tools').disabled = false;
-    controls = new EventSource(`/_local/events?session=${encodeURIComponent(session)}&controls=1`);
+    controls = remote ? remote.controls() : new EventSource(`/_local/events?session=${encodeURIComponent(session)}&controls=1`);
     controls.addEventListener('message', updateControls);
     schedule(0);
   } catch {
@@ -213,12 +217,11 @@ async function publish() {
   let nextDelay = 70;
   try {
     const image = finalImage || (capture ? await previewImage() : undefined);
-    const response = await fetch(endpoint, {
+    const update = { writer, viewport: view, image, complete: Boolean(finalImage), importVersion: baseVersion, started };
+    const response = remote ? await remote.request('update', update) : await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        writer, viewport: view, image, complete: Boolean(finalImage), importVersion: baseVersion, started,
-      }),
+      body: JSON.stringify(update),
     });
     if (response.status === 409 || response.status === 410) {
       stopOnClosedRoom(response.status);
@@ -288,4 +291,5 @@ window.addEventListener('pagehide', () => {
 $('tools').disabled = true;
 status('ノートPCに接続しています…');
 showWorkshopPhase('studio', { focus: false });
-connect();
+if (published && !/^(?:[a-f\d]{32}\.){2}[a-f\d]{32}$/.test(location.hash.slice(1))) stopOnClosedRoom(410);
+else connect();

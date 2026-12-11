@@ -29,8 +29,8 @@ export function saveReceipt(card, templateName, canvas) {
   }
 }
 
-export function saveRankingRelay(card, session, writer) {
-  const relay = JSON.stringify({ card, session, writer, expires: Date.now() + 86400000 });
+export function saveRankingRelay(card, session, writer, connection) {
+  const relay = JSON.stringify({ card, session, writer, ...connection, expires: Date.now() + 86400000 });
   try { localStorage.setItem(relayPrefix + card, relay); }
   catch { try { sessionStorage.setItem(relayPrefix + card, relay); } catch { /* Use the artwork without ranking. */ } }
 }

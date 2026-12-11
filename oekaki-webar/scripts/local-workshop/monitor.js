@@ -1,9 +1,11 @@
-import { createDrawingTimeGuide } from '/drawing-time-guide.js';
+import { createDrawingTimeGuide } from '../drawing-time-guide.js';
 
 const $ = (id) => document.getElementById(id);
-const { session, monitorKey, hasToken } = document.body.dataset;
-const query = `?session=${session}`;
-const events = new EventSource('/_local/events' + query);
+const host = document.body.hasAttribute('data-published-monitor') ? (window.parent === window ? null : window.parent.workshopPairing) : undefined;
+if (host === null) location.replace('./');
+const { session, monitorKey, hasToken } = host ?? document.body.dataset;
+const query = '?session=' + session;
+const events = host ? host.monitor() : new EventSource('/_local/events' + query);
 const state = {};
 let processing = false;
 const timePanel = $('pc-time-guide');
@@ -52,8 +54,14 @@ if (window.parent !== window) returnToDrawing.addEventListener('click', (event) 
   window.parent.postMessage('workshop-close-monitor', location.origin);
 });
 
+if (host) {
+  const invitation = host.invitation;
+  $('phone-link').href = invitation.url;
+  joinPanel.querySelector('.qr').src = invitation.qr;
+  joinPanel.querySelector('p').textContent = 'スマホのカメラでQRを読み取ってください。';
+}
 $('phone-link').textContent = $('phone-link').href;
-if (hasToken === 'true') $('staff-token').placeholder = 'このPCで設定済み';
+if (hasToken === true || hasToken === 'true') $('staff-token').placeholder = 'このPCで設定済み';
 
 function updateStatus(message) {
   if ($('status').textContent !== message) $('status').textContent = message;
@@ -66,7 +74,7 @@ function updateTimeGuide() {
   else if (state.startedAt) timeGuide.start(state.startedAt);
 }
 
-events.addEventListener('message', ({ data }) => {
+function render({ data }) {
   const changes = JSON.parse(data);
   Object.assign(state, changes);
   if (changes.startedAt !== undefined || changes.connected !== undefined || changes.complete !== undefined) updateTimeGuide();
@@ -94,7 +102,7 @@ events.addEventListener('message', ({ data }) => {
   $('monitor-card').hidden = false;
   const cardLabel = card ? '作品番号 ' + card + '番'
     : numberStatus === 'pending' ? '作品番号を確認中'
-      : (state.staffReady ?? hasToken === 'true') ? '作品番号 未確定' : '作品番号の受付設定が必要です';
+      : (state.staffReady ?? (hasToken === true || hasToken === 'true')) ? '作品番号 未確定' : '作品番号の受付設定が必要です';
   if ($('monitor-card').textContent !== cardLabel) $('monitor-card').textContent = cardLabel;
   if (changes.card && registration === 'restore') {
     $('staff-card').value = card;
@@ -109,11 +117,13 @@ events.addEventListener('message', ({ data }) => {
   }
   $('github-card').hidden = !drawingFile || !['restore', 'registered'].includes(registration);
   $('import-png').disabled = complete || processing || registration !== 'restore';
-});
+}
+events.addEventListener('message', render);
+window.addEventListener('pagehide', () => events.removeEventListener('message', render), { once: true });
 events.addEventListener('error', () => updateStatus('PCの表示を再接続しています'));
 
 async function pcAction(action, body) {
-  const response = await fetch('/_local/' + action + query, {
+  const response = host ? await host.staff(action, body) : await fetch('/_local/' + action + query, {
     method: 'POST',
     headers: { 'X-Monitor-Key': monitorKey, ...(body ? { 'Content-Type': 'application/json' } : {}) },
     body: body && JSON.stringify(body),
@@ -125,7 +135,8 @@ $('next-drawing').addEventListener('click', async () => {
   $('next-drawing').disabled = true;
   try {
     await pcAction('new');
-    location.reload();
+    if (host) await host.reopen();
+    else location.reload();
   } catch (error) {
     updateStatus(error.message);
     $('next-drawing').disabled = false;

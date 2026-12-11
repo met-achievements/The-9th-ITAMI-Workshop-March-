@@ -102,6 +102,15 @@ export async function saveEventRounds(key, pending) {
 }
 
 async function relayEventRounds(relay, rounds) {
+  if (relay.secret) {
+    const { createRemote } = await import('./pairing-transport.js');
+    const remote = createRemote(relay);
+    try {
+      const response = await remote.request('ranking', rounds);
+      if (!response.ok) throw new Error(await response.text() || '会場の順位を更新できません。');
+      return await response.json();
+    } finally { remote.close(); }
+  }
   const response = await fetch('/_local/ranking?session=' + relay.session, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Drawing-Writer': relay.writer },
