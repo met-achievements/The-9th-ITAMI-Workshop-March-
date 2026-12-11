@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ja" data-concept="b" data-phase="studio">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'">
+    <title>おえかき立体工房 | スマホ接続</title>
+    <link rel="stylesheet" href="/style.css">
+    <link rel="stylesheet" href="/ui-theme.css">
+    <link rel="stylesheet" href="/drawing-time-guide.css">
+    <link rel="stylesheet" href="/_local/monitor.css">
+    <script type="module" src="/_local/monitor.js"></script>
+  </head>
+  <body data-session="{{session}}" data-monitor-key="{{monitorKey}}" data-has-token="{{hasToken}}">
+    <header class="bar monitor-header">
+      <img class="brand-logo" src="/branding/workshop-logo.svg" alt="おえかき立体工房">
+      <a id="return-to-drawing" class="button" href="/">通常のお絵かきに戻る</a>
+    </header>
+    <main class="monitor-layout">
+      <section class="preview" aria-labelledby="preview-title">
+        <div class="preview-heading">
+          <h1 id="preview-title">絵の全体</h1>
+          <span id="zoom-label" hidden><i></i>スマホで見ている範囲 <output id="phone-zoom"></output></span>
+          <section id="pc-time-guide" class="pc-time-guide" data-surface="studio" aria-label="お絵かき時間の目安" hidden>
+            {{drawingTimeGuide}}
+          </section>
+        </div>
+        <div class="preview-paper">
+          <p id="paper-note">スマホで描いた絵がここに映ります。</p>
+          <img id="artwork" alt="スマホで描いている絵" hidden>
+          <div id="viewport-frame" hidden aria-hidden="true"></div>
+        </div>
+      </section>
+      <aside class="pairing" aria-labelledby="pairing-title">
+        <h2 id="pairing-title">スマホ接続</h2>
+        <p id="status" role="status">スマホの接続を待っています</p>
+        <details class="staff-settings" open>
+          <summary>スタッフ用</summary>
+          <h3 id="pair-title">スマホで描く</h3>
+          <div id="join">
+            <img class="qr" src="/_local/qr?session={{session}}" alt="スマホでおえかき画面を開くQR">
+            <p>スマホとPCを同じネットワークにつなぎ、スマホのカメラでQRを読み取ってください。</p>
+            <details>
+              <summary>QRが読めないとき</summary>
+              <a id="phone-link" href="{{phone}}"></a>
+            </details>
+          </div>
+          <p id="connected-note" hidden>拡大や移動に合わせて、青い四角が動きます。</p>
+          <details class="staff-registration">
+            <summary>作品番号とPNG復元</summary>
+            <form id="staff-token-form">
+              <label for="staff-token">GitHubトークン</label>
+              <input type="password" id="staff-token" autocomplete="off" spellcheck="false">
+              <button class="monitor-button" name="mode" value="configure">トークンを保存</button>
+              <p>描き始めると空いている作品番号が付きます。</p>
+              <p id="monitor-card" class="monitor-card" hidden></p>
+              <p id="number-error" role="status" hidden></p>
+            </form>
+            <form id="staff-restore-form">
+              <label for="staff-card">元の作品番号（PNG復元用）</label>
+              <input type="text" id="staff-card" inputmode="numeric" maxlength="3">
+              <button class="monitor-button" name="mode" value="restore">復元する番号を確認</button>
+            </form>
+            <a id="github-card" target="_blank" rel="noopener" hidden>この番号の絵をGitHubで開く</a>
+            <label for="import-png" class="png-label">PNGを読み込む</label>
+            <input type="file" id="import-png" accept=".png,image/png" disabled>
+            <p id="staff-status" role="status"></p>
+          </details>
+        </details>
+        <a id="save-png" class="monitor-button" download="おえかき.png" hidden>絵をPNGで保存</a>
+        <button id="next-drawing" class="monitor-button" type="button" hidden>次のおえかき</button>
+      </aside>
+    </main>
+  </body>
+</html>

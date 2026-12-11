@@ -63,10 +63,14 @@ export async function cardInventory(key) {
     throw new Error('カードの空き状況をすべて確認できませんでした。');
   const files = new Map(tree.map(({ path, sha }) => [path, sha]));
   const used = new Map();
+  const drawingFiles = new Map();
   for (const id of slotIds) {
-    const sha = files.get(workshopFolder + 'assets/' + id + '/drawing.png') ||
-      files.get(workshopFolder + 'drawings/' + id + '.png');
-    if (sha) used.set(id, sha);
+    const current = workshopFolder + 'assets/' + id + '/drawing.png';
+    const file = files.has(current) ? current : workshopFolder + 'drawings/' + id + '.png';
+    if (files.has(file)) {
+      used.set(id, files.get(file));
+      drawingFiles.set(id, file);
+    }
   }
   let cards = {};
   if (files.has(registry)) {
@@ -86,7 +90,7 @@ export async function cardInventory(key) {
     )
       throw new Error('カードの予約状況を読み取れませんでした。スタッフにお知らせください。');
   }
-  return { head: commit.sha, root, used, cards };
+  return { head: commit.sha, root, used, cards, drawingFiles };
 }
 
 // Publish the drawing and its registry change together, only against the snapshot we checked.

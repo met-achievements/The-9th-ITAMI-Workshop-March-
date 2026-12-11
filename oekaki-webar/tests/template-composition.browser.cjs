@@ -364,7 +364,14 @@ const server = http.createServer((request, response) => {
       await add(0);
       assert.equal(await page.locator('#active-template option').count(), 3);
 
+      const draft = await image();
+      await page.reload({ waitUntil: 'networkidle' });
+      await page.getByText('描きかけの絵を復元しました。', { exact: true }).waitFor();
+      assert.equal(await image(), draft, 'Reload restores the edited drawing');
+      assert.equal(await page.locator('#active-template option').count(), 3, 'Restored templates stay editable');
+
       // Stack three differently painted templates to verify visible front/back changes.
+      await page.evaluate(() => sessionStorage.removeItem('oekaki-webar:drawing-draft'));
       await page.reload({ waitUntil: 'networkidle' });
       await page.locator('#start-workshop').click();
       await page.locator('#begin-drawing').click();
@@ -421,7 +428,7 @@ const server = http.createServer((request, response) => {
       }
       assert.deepEqual(errors, []);
       console.log(JSON.stringify({ width, additions: 3, drag: true, rotation: true, paintedTransforms: true,
-        undo: true, preservedTools: true, stackingOrder: true, errors }));
+        undo: true, preservedTools: true, restoresDraft: true, stackingOrder: true, errors }));
       await page.close();
     }
   } finally {
