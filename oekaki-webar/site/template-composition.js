@@ -9,6 +9,7 @@ export class TemplateComposition {
     this.base = this.surface();
     this.items = [];
     this.activeId = null;
+    this.nextId = 1;
     this.boundsCache = new WeakMap();
   }
 
@@ -28,15 +29,15 @@ export class TemplateComposition {
     return this.items.map((item) => item.name).join('・');
   }
 
-  add(template) {
+  add(template, placement) {
     if (this.items.length >= templateLimit) return false;
     const positions = [[0.32, 0.58], [0.70, 0.58], [0.50, 0.28]];
-    const [x, y] = positions.find(([x, y]) => this.items.every((item) =>
+    const [x, y] = placement?.position ?? positions.find(([x, y]) => this.items.every((item) =>
       Math.hypot(item.x - x * this.canvas.width, item.y - y * this.canvas.height) > this.canvas.width * 0.18,
     )) ?? positions[this.items.length];
     const item = {
-      id: crypto.randomUUID(), name: template.name, surface: this.surface(),
-      x: x * this.canvas.width, y: y * this.canvas.height, angle: 0, scale: 0.55,
+      id: String(this.nextId++), name: template.name, surface: this.surface(),
+      x: x * this.canvas.width, y: y * this.canvas.height, angle: 0, scale: placement?.scale ?? 0.55,
     };
     drawTemplate(item.surface, template);
     this.items.push(item);

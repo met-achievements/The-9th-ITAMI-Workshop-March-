@@ -63,10 +63,10 @@ export function createDrawingTimeGuide(doc = document) {
     if (progress < 1 && !doc.hidden && root.dataset.phase === 'studio') frame = requestAnimationFrame(tick);
     // Reaching the guide time only changes the note; drawing and submission are untouched.
   }
-  function start() {
+  function start(at = Date.now()) {
     if (startedAt !== null || previewing) return;
-    startedAt = Date.now();
-    duration = drawingGuideDuration();
+    startedAt = at;
+    duration = drawingGuideDuration(new Date(startedAt));
     stopped = false;
     tick();
   }

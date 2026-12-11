@@ -1,0 +1,291 @@
+import { drawingViewport, observeDrawing, restoreDrawingImage } from '../studio.js';
+import { showWorkshopPhase } from '../studio-flow.js?v=1';
+import { saveReceipt, saveRankingRelay } from '../receipt.js?v=5';
+
+const $ = (id) => document.getElementById(id);
+const canvas = $('sheet');
+const paper = canvas.closest('.paper');
+const { view, setView, zoom, minimumSize } = drawingViewport;
+const session = new URL(location.href).searchParams.get('session');
+const storageKey = 'local-workshop:' + session;
+let writer;
+try { writer = sessionStorage.getItem(storageKey + ':writer'); } catch { /* Storage is optional. */ }
+if (!writer) {
+  writer = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+    byte.toString(16).padStart(2, '0')).join('');
+  try { sessionStorage.setItem(storageKey + ':writer', writer); } catch { /* Storage is optional. */ }
+}
+const endpoint = `/_local/state?session=${encodeURIComponent(session)}`;
+let dirty = false;
+let moved = true;
+let sending = false;
+let timer;
+let stopped = false;
+let connecting = true;
+let completionImage = '';
+let card = '';
+let registration = '';
+let staffReady = false;
+let drawingStarted = false;
+let importVersion = 0;
+let pendingImport = 0;
+let controls;
+
+paper.insertAdjacentHTML('beforebegin', `
+  <div class="local-zoom" aria-label="絵の表示範囲">
+    <button type="button" id="zoom-out" aria-label="縮小">−</button>
+    <output id="local-zoom-value" aria-label="拡大率">100%</output>
+    <button type="button" id="zoom-in" aria-label="拡大">＋</button>
+    <button type="button" id="zoom-fit">全体</button>
+    <span id="pan-guide">2本指で移動・拡大縮小</span>
+  </div>
+`);
+$('studio-title').insertAdjacentHTML('afterend', '<strong id="local-card" class="local-card-number">作品番号 未確定</strong>');
+$('send').textContent = '完成';
+$('send').nextElementSibling.textContent = '作品番号で受け付けて、立体づくりを始めます。';
+$('receipt').innerHTML = `
+  <div id="local-result">
+    <h1 tabindex="-1">絵が完成しました</h1>
+    <p id="local-result-card" class="local-card-number" hidden></p>
+    <p id="local-result-note" hidden>この絵はPNGで保存できます。作品番号の受付は行われていません。</p>
+    <img id="local-finished-image" alt="完成したおえかき">
+    <div class="actions">
+      <a id="local-play" class="button primary" hidden>クリスマス工房で遊ぶ</a>
+      <a id="local-work" class="button" hidden>作品を開く</a>
+      <a id="local-download" class="button" download="おえかき.png">絵をPNGで保存</a>
+    </div>
+  </div>
+`;
+
+function status(message) {
+  if ($('card-status').textContent !== message) $('card-status').textContent = message;
+}
+
+function schedule(delay = 70) {
+  if (!stopped && !connecting && !sending && pendingImport === importVersion && timer === undefined) {
+    timer = setTimeout(publish, delay);
+  }
+}
+
+function storeDraft(image, complete = false) {
+  try {
+    sessionStorage.setItem(storageKey + ':draft', JSON.stringify({
+      image, viewport: view, complete, card, registration, importVersion, started: drawingStarted,
+    }));
+  } catch { /* The PC can still restore the last synchronized image. */ }
+}
+
+function showCard(state) {
+  card = state.card || '';
+  registration = state.registration || '';
+  staffReady = state.staffReady ?? staffReady;
+  $('local-card').textContent = card ? '作品番号 ' + card + '番'
+    : state.numberStatus === 'pending' ? '作品番号を確認中'
+      : state.numberStatus === 'error' ? '作品番号を確保できませんでした'
+        : staffReady ? '作品番号 未確定' : '作品番号の受付設定待ち';
+  $('local-result-card').hidden = !card;
+  $('local-result-card').textContent = card ? '作品番号 ' + card + '番' : '';
+  $('local-download').download = card ? card + '-drawing.png' : 'おえかき.png';
+}
+
+function showCompleted(image, preview) {
+  completionImage = image;
+  stopped = true;
+  controls?.close();
+  storeDraft(image, true);
+  const finished = $('local-finished-image');
+  finished.src = image;
+  $('local-download').href = image;
+  if (card && ['registered', 'restore'].includes(registration)) {
+    const number = card;
+    saveRankingRelay(number, session, writer);
+    saveReceipt(number, '', preview);
+    if (!preview) finished.decode().then(() => saveReceipt(number, '', finished)).catch(() => {});
+    const work = '/v/?id=' + number + '&view=3d';
+    $('local-work').href = work;
+    $('local-play').href = work + '&play=1';
+    $('local-work').hidden = $('local-play').hidden = false;
+  } else {
+    $('local-result').querySelector('h1').textContent = '絵をPNGで保存できます';
+    $('local-result-note').hidden = false;
+  }
+  showWorkshopPhase('receipt');
+}
+
+function stopOnClosedRoom(code) {
+  if (!connecting && !stopped) storeDraft(canvas.toDataURL('image/png'));
+  stopped = true;
+  controls?.close();
+  $('tools').disabled = true;
+  status(code === 409 ? 'このQRはすでに接続中です。最初に開いたタブに戻ってください。'
+    : 'このQRの受付は終了しました。続けるにはPCの新しいQRを読み取ってください。');
+}
+
+async function loadImage(source) {
+  const image = new Image();
+  image.src = source;
+  await image.decode();
+  return image;
+}
+
+async function updateControls({ data }) {
+  const state = JSON.parse(data);
+  showCard(state);
+  const version = state.importVersion;
+  if (version <= pendingImport || !state.image) return;
+  pendingImport = version;
+  completionImage = '';
+  $('tools').disabled = true;
+  try {
+    const image = await loadImage(state.image);
+    if (version !== pendingImport || stopped) return;
+    importVersion = version;
+    restoreDrawingImage(image);
+    $('tools').disabled = false;
+    status('PCからPNGを読み込みました。');
+    schedule(0);
+  } catch {
+    status('画像を開けませんでした。PCでPNGを選び直してください。');
+  }
+}
+
+async function connect() {
+  let draft;
+  try { draft = JSON.parse(sessionStorage.getItem(storageKey + ':draft')); } catch { /* Use the PC copy. */ }
+  if (draft?.complete) {
+    showCard(draft);
+    showCompleted(draft.image);
+    return;
+  }
+  try {
+    const response = await fetch(endpoint, { headers: { 'X-Drawing-Writer': writer } });
+    if (response.status === 409 || response.status === 410) {
+      stopOnClosedRoom(response.status);
+      return;
+    }
+    if (!response.ok) throw new Error();
+    const state = await response.json();
+    showCard(state);
+    if (state.complete) {
+      showCompleted(state.image);
+      return;
+    }
+    importVersion = pendingImport = state.importVersion ?? 0;
+    const saved = draft && (draft.importVersion ?? 0) === importVersion ? draft : state;
+    drawingStarted = Boolean(state.started || saved.started);
+    if (saved.image) {
+      const hasInk = restoreDrawingImage(await loadImage(saved.image));
+      if (state.registration !== 'restore') drawingStarted ||= hasInk;
+    }
+    setView(saved.viewport.x, saved.viewport.y, saved.viewport.size);
+    connecting = false;
+    $('tools').disabled = false;
+    controls = new EventSource(`/_local/events?session=${encodeURIComponent(session)}&controls=1`);
+    controls.addEventListener('message', updateControls);
+    schedule(0);
+  } catch {
+    status('ノートPCに再接続しています…');
+    setTimeout(connect, 500);
+  }
+}
+
+function previewImage() {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (!blob) return reject(new Error('画像の作成に失敗しました'));
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    }, 'image/webp', 0.88);
+  });
+}
+
+async function publish() {
+  timer = undefined;
+  if (stopped || pendingImport !== importVersion) return;
+  sending = true;
+  const capture = dirty;
+  const finalImage = completionImage;
+  const baseVersion = importVersion;
+  const started = drawingStarted;
+  dirty = moved = false;
+  let nextDelay = 70;
+  try {
+    const image = finalImage || (capture ? await previewImage() : undefined);
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        writer, viewport: view, image, complete: Boolean(finalImage), importVersion: baseVersion, started,
+      }),
+    });
+    if (response.status === 409 || response.status === 410) {
+      stopOnClosedRoom(response.status);
+      return;
+    }
+    if (response.status === 412) {
+      if (finalImage && completionImage === finalImage) completionImage = '';
+      if (pendingImport === importVersion) $('tools').disabled = false;
+      return;
+    }
+    if (finalImage && [400, 413, 422, 423].includes(response.status)) {
+      completionImage = '';
+      $('tools').disabled = false;
+      status(await response.text());
+      return;
+    }
+    if (!response.ok) throw new Error();
+    status('ノートPCと接続中');
+    if (finalImage) {
+      showCard(await response.json());
+      showCompleted(finalImage, canvas);
+    }
+  } catch {
+    dirty ||= capture;
+    moved = true;
+    nextDelay = 500;
+    status('再接続中。絵はスマホに残っています。');
+  } finally {
+    sending = false;
+    if (dirty || moved || completionImage) schedule(nextDelay);
+  }
+}
+
+$('zoom-out').onclick = () => zoom(1 / 1.45);
+$('zoom-in').onclick = () => zoom(1.45);
+$('zoom-fit').onclick = () => setView(0, 0, 1);
+$('send').onclick = () => {
+  if (stopped || completionImage) return;
+  completionImage = canvas.toDataURL('image/png');
+  $('tools').disabled = true;
+  status(registration === 'reserve' ? '同じ作品番号でGitHubに絵を保存しています…' : '絵をPCに送っています…');
+  schedule(0);
+};
+
+observeDrawing({
+  onRender() {
+    dirty = true;
+    schedule();
+  },
+  onActivity() {
+    if (drawingStarted) return;
+    drawingStarted = true;
+    moved = true;
+    schedule(0);
+  },
+  onViewportChange() {
+    $('local-zoom-value').value = `${Math.round(100 / view.size)}%`;
+    $('zoom-in').disabled = view.size <= minimumSize;
+    $('zoom-out').disabled = view.size >= 1;
+    moved = true;
+    schedule();
+  },
+});
+window.addEventListener('pagehide', () => {
+  if (!connecting && !stopped) storeDraft(canvas.toDataURL('image/png'));
+});
+$('tools').disabled = true;
+status('ノートPCに接続しています…');
+showWorkshopPhase('studio', { focus: false });
+connect();

@@ -1,9 +1,10 @@
 import { api, storedToken, workshopFolder } from './upload.js?v=5';
+import { readRankingRelay } from './receipt.js?v=5';
 
 const path = '/contents/' + workshopFolder + 'rankings/itami-christmas-2026.json';
 const pendingPrefix = 'oekaki-webar:itami-christmas-2026:round:';
 const inMemory = new Map();
-let syncing;
+const syncing = new Map();
 
 function validRound(round) {
   return round && typeof round.id === 'string' && /^[0-9a-f-]{36}$/i.test(round.id) &&
@@ -63,20 +64,24 @@ export function personalBests(rounds) {
   return Array.from(best.values());
 }
 
-async function sync() {
-  const key = storedToken();
+export async function saveEventRounds(key, pending) {
   if (!key) throw new Error('スタッフに端末設定を確認してもらってください。');
+  if (!Array.isArray(pending) || !pending.every(validRound)) throw new Error('ゲームの記録を確認してください。');
+  const entries = pending.map(({ id, card, name, score, updatedAt }) => ({ id, card, name, score, updatedAt }));
   for (let attempt = 0; attempt < 7; attempt++) {
     const file = await api(key, path + '?ref=main');
     const bytes = Uint8Array.from(atob(file.content), (character) => character.charCodeAt(0));
     const rounds = JSON.parse(new TextDecoder().decode(bytes));
     if (!file.sha || !Array.isArray(rounds) || !rounds.every(validRound))
       throw new Error('会場の記録を読み取れません。スタッフにお知らせください。');
+    const previousLength = rounds.length;
     const ids = new Set(rounds.map((round) => round.id));
-    const pending = pendingRounds();
-    const additions = pending.filter((round) => !ids.has(round.id));
-    if (additions.length) {
-      rounds.push(...additions);
+    for (const round of entries) {
+      if (ids.has(round.id)) continue;
+      ids.add(round.id);
+      rounds.push(round);
+    }
+    if (rounds.length > previousLength) {
       const data = new TextEncoder().encode(JSON.stringify(rounds, null, 2) + '\n');
       let binary = '';
       for (let i = 0; i < data.length; i += 8192)
@@ -91,20 +96,48 @@ async function sync() {
         continue;
       }
     }
-    acknowledge(pending);
-    // A new round may have finished during the upload.
-    for (const round of additions) ids.add(round.id);
-    if (pendingRounds().every((round) => ids.has(round.id))) return rounds;
+    return rounds;
   }
   throw new Error('ほかの端末が記録中です。自動で再送します。');
 }
 
-export function syncEventRounds() {
-  if (!syncing) syncing = sync().finally(() => { syncing = null; });
-  return syncing;
+async function relayEventRounds(relay, rounds) {
+  const response = await fetch('/_local/ranking?session=' + relay.session, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Drawing-Writer': relay.writer },
+    body: JSON.stringify(rounds),
+  });
+  if (!response.ok) throw new Error(await response.text() || '会場の順位を更新できません。');
+  return response.json();
+}
+
+async function sync(relay) {
+  const selected = () => pendingRounds().filter((round) => !relay || round.card === relay.card);
+  for (let attempt = 0; attempt < 7; attempt++) {
+    const pending = selected();
+    const rounds = relay ? await relayEventRounds(relay, pending) : await saveEventRounds(storedToken(), pending);
+    acknowledge(pending);
+    if (!selected().length) return rounds;
+  }
+  throw new Error('ほかの端末が記録中です。自動で再送します。');
+}
+
+export function syncEventRounds(relay = null) {
+  const key = relay?.session ?? 'direct';
+  if (!syncing.has(key)) syncing.set(key, sync(relay).finally(() => syncing.delete(key)));
+  return syncing.get(key);
 }
 
 // Also recover if the player went straight back to the artwork or the next reception.
 export function retryPendingRounds() {
-  if (storedToken() && pendingRounds().length) syncEventRounds().catch(() => {});
+  const pending = pendingRounds();
+  if (!pending.length) return;
+  if (storedToken()) {
+    syncEventRounds().catch(() => {});
+    return;
+  }
+  for (const card of new Set(pending.map((round) => round.card))) {
+    const relay = readRankingRelay(card);
+    if (relay) syncEventRounds(relay).catch(() => {});
+  }
 }

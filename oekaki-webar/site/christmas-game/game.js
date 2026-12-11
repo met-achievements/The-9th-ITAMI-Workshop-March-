@@ -62,6 +62,7 @@ const workCanvas = byId("work-preview");
 const format = new Intl.NumberFormat("ja-JP");
 const gameQuery = new URLSearchParams(window.location.search);
 const inWaitingViewer = window.parent !== window && gameQuery.get("embedded") === "1";
+const localDrawing = inWaitingViewer && gameQuery.get("local") === "1";
 const cardParam = inWaitingViewer && gameQuery.get("id");
 const drawingCard = /^(?:0[1-9]|[1-9]\d|100)$/.test(cardParam) ? cardParam : null;
 const eventCard = gameQuery.get("practice") === "1" ? null : drawingCard;
@@ -114,9 +115,18 @@ function rankedScores() {
   });
 }
 
+function roundId() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 15) | 64;
+  bytes[8] = (bytes[8] & 63) | 128;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
+}
+
 function recordScore() {
   if (eventCard) {
-    pendingRoundId = crypto.randomUUID();
+    pendingRoundId = roundId();
     setRankingNotice("この回の点数を会場に記録しています…");
     window.parent.postMessage({
       type: "oekaki-wait-game:round",
@@ -329,7 +339,7 @@ function startRound(now = performance.now()) {
   bodies = [];
   effects = [];
   score = 0;
-  current = drawingCard ? 1 : randomDropLevel(0);
+  current = drawingCard || localDrawing ? 1 : randomDropLevel(0);
   next = randomDropLevel(0);
   aim = WIDTH / 2;
   cooldown = 0;
@@ -459,7 +469,7 @@ function addPiece(piece) {
 }
 
 async function useGameDrawing(drawing) {
-  if (!drawingCard || drawing?.card !== drawingCard) return;
+  if ((!drawingCard && !localDrawing) || drawing?.card !== drawingCard) return;
   let url;
   if (drawing.image?.startsWith("data:image/png;base64,")) url = drawing.image;
   else if (/^[a-f0-9]{64}$/.test(drawing.source)) url = `../assets/${drawingCard}/drawing.png?v=${drawing.source}`;

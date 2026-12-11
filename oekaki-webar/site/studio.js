@@ -12,10 +12,12 @@ import {
 } from './upload.js?v=5';
 import { drawTemplate, drawingTemplates } from './drawing-templates.js?v=3';
 import { TemplateComposition, templateLimit } from './template-composition.js?v=5';
-import { readReceipt, saveReceipt } from './receipt.js?v=4';
-import { retryPendingRounds } from './event-ranking.js';
+import { readReceipt, saveReceipt } from './receipt.js?v=5';
+import { retryPendingRounds } from './event-ranking.js?v=2';
 import { showWorkshopPhase } from './studio-flow.js?v=1';
 import { createDrawingTimeGuide } from './drawing-time-guide.js?v=2';
+import { createDrawingViewport } from './drawing-viewport.js';
+import { openDrawingDraft } from './drawing-draft.js';
 
 export const drawingTimeGuide = createDrawingTimeGuide();
 
@@ -30,6 +32,7 @@ const colorSliders = [$('color-hue'), $('color-saturation'), $('color-lightness'
 const history = [];
 const moveTouches = new Map();
 const touchInput = window.matchMedia('(any-pointer: coarse)');
+const localPhone = document.documentElement.hasAttribute('data-local-phone');
 let drag = null, transformControl = null;
 const colors = [
   ['ink', 'すみ色'],
@@ -51,12 +54,53 @@ let color,
 let hasInk = false,
   busy = false,
   submittedCard = '';
-let owner = crypto.randomUUID();
+const newOwner = () => crypto.randomUUID?.() ?? crypto.getRandomValues(new Uint32Array(4)).join('-');
+let owner = newOwner();
+const draft = localPhone ? null : openDrawingDraft(owner);
+let draftDirty = false;
+let draftTimer;
+let drawingStartedAt = null;
+let drawingObserver;
+let activityObserver;
+let viewportObserver;
+let viewportTouch;
 let lease = null,
   acquiring = null,
   retryAfter = 0,
   expiryTimer,
   editingSettings = false;
+
+export const drawingViewport = createDrawingViewport(canvas.parentElement, {
+  isEnabled: () => !busy && !$('tools').disabled && (localPhone || tool !== 'move'),
+  onTouchStart: beginViewportTouch,
+  onTouchEnd: endViewportTouch,
+  onChange: () => {
+    viewportObserver?.();
+    if (draft && hasInk) {
+      draftDirty = true;
+      clearTimeout(draftTimer);
+      draftTimer = setTimeout(saveDraft, 160);
+    }
+  },
+});
+
+function saveDraft() {
+  if (!draft || !draftDirty || submittedCard || viewportTouch || pointer !== null || !drawingStartedAt) return;
+  draftDirty = false;
+  draft.save({
+    drawing: composition.snapshot(), nextId: composition.nextId, view: { ...drawingViewport.view },
+    owner, lease, preferred, startedAt: drawingStartedAt,
+  });
+}
+
+function showReservedCard() {
+  clearTimeout(expiryTimer);
+  cardStatus(lease.slot + '番で描いています。このカードを使えます。');
+  expiryTimer = setTimeout(
+    () => cardStatus(lease.slot + '番の予約期限を迎えました。次の操作で空きを確認します。'),
+    Math.max(0, lease.expires - Date.now()),
+  );
+}
 
 function currentToken() {
   return temporaryToken || storedToken();
@@ -71,12 +115,9 @@ function claim(key, slot) {
   acquiring = reserveCard(key, owner, slot)
     .then((result) => {
       lease = result;
-      clearTimeout(expiryTimer);
-      cardStatus(lease.slot + '番で描いています。このカードを使えます。');
-      expiryTimer = setTimeout(
-        () => cardStatus(lease.slot + '番の予約期限を迎えました。次の操作で空きを確認します。'),
-        Math.max(0, lease.expires - Date.now()),
-      );
+      showReservedCard();
+      draftDirty = true;
+      saveDraft();
       return lease;
     })
     .catch((error) => {
@@ -94,7 +135,16 @@ function claim(key, slot) {
   return acquiring;
 }
 function drawingActivity() {
-  drawingTimeGuide.start();
+  if (viewportTouch) {
+    viewportTouch.didDraw = true;
+    return;
+  }
+  if (!localPhone) {
+    drawingStartedAt ??= Date.now();
+    drawingTimeGuide.start(drawingStartedAt);
+    saveDraft();
+  }
+  activityObserver?.();
   const token = currentToken();
   if (!token || acquiring || busy || Date.now() < retryAfter) return;
   if (lease && lease.expires - Date.now() > renewBefore) return;
@@ -102,10 +152,12 @@ function drawingActivity() {
 }
 function forgetCard() {
   clearTimeout(expiryTimer);
-  owner = crypto.randomUUID();
+  owner = newOwner();
   lease = null;
   preferred = '';
   retryAfter = 0;
+  draftDirty = true;
+  saveDraft();
 }
 
 function say(message) {
@@ -113,6 +165,7 @@ function say(message) {
 }
 function render() {
   const geometry = composition.render(tool === 'move');
+  drawingObserver?.();
   $('transform-handles').hidden = !geometry || busy;
   if (!geometry) return;
   for (const button of $('transform-handles').children) {
@@ -121,6 +174,51 @@ function render() {
     button.style.top = `${100 * position[1] / canvas.height}%`;
   }
 }
+
+export function observeDrawing({ onRender, onActivity, onViewportChange }) {
+  drawingObserver = onRender;
+  activityObserver = onActivity;
+  viewportObserver = onViewportChange;
+}
+
+export function restoreDrawingImage(image) {
+  composition.importImage(image);
+  transformControl = null;
+  upload = null;
+  refresh();
+  return hasInk;
+}
+
+function beginViewportTouch(id) {
+  viewportTouch = { id, history: history.slice(), activeId: composition.activeId, upload };
+}
+
+function endViewportTouch(id, cancel = false) {
+  if (viewportTouch?.id !== id) return;
+  const touched = viewportTouch;
+  viewportTouch = null;
+  if (!cancel) {
+    if (touched.didDraw) drawingActivity();
+    return;
+  }
+
+  if (touched.snapshot) {
+    composition.restore(touched.snapshot);
+    history.splice(0, history.length, ...touched.history);
+    upload = touched.upload;
+    transformControl = null;
+  }
+  composition.activeId = touched.activeId;
+  if (pointer === id) {
+    pointer = null;
+    moveTouches.delete(id);
+    drag = null;
+    delete canvas.dataset.dragging;
+  }
+  say('');
+  refresh();
+}
+
 function refresh() {
   if (!composition.items.length && tool === 'move') pickTool('pen');
   render();
@@ -138,10 +236,14 @@ function refresh() {
   $('send').disabled = !hasInk || busy || Boolean(submittedCard);
   $('undo').disabled = !history.length;
   syncBrushControls();
+  saveDraft();
 }
 function remember() {
-  history.push(composition.snapshot());
+  const snapshot = composition.snapshot();
+  if (viewportTouch && !viewportTouch.snapshot) viewportTouch.snapshot = snapshot;
+  history.push(snapshot);
   if (history.length > 8) history.shift();
+  draftDirty = true;
   transformControl = null;
   upload = null;
   say('');
@@ -219,12 +321,15 @@ for (const button of $('brush-options').children) button.onclick = () => {
 function refreshGuide() {
   const count = composition.items.length;
   $('gesture-guide').hidden = !count;
-  $('canvas-guide').textContent = tool === 'move'
+  const message = tool === 'move'
     ? (touchInput.matches
       ? '絵をタップして選ぼう。2本指でずらすと移動、開閉で拡大・縮小、ひねると回転。'
       : '動かしたい絵をタップ。絵・角・上の丸をドラッグしてみよう。')
     : count ? '並べるときは「移動」をタップ。色や模様も一緒に動くよ。'
     : 'テンプレートを追加したら「移動」で並べよう。';
+  $('canvas-guide').textContent = touchInput.matches && tool !== 'move'
+    ? message + ' 2本指で描く場所を拡大・移動できるよ。'
+    : message;
 }
 function refreshTemplates() {
   refreshGuide();
@@ -273,7 +378,9 @@ for (const template of drawingTemplates) {
   button.onclick = () => {
     if (busy || pointer !== null || composition.items.length >= templateLimit) return;
     remember();
-    composition.add(template);
+    const { x, y, size } = drawingViewport.view;
+    const center = [0.5, 0.58, 0.42][composition.items.length] * size;
+    composition.add(template, size < 1 ? { position: [x + center, y + center], scale: Math.min(0.55, size) } : undefined);
     templateDialog.close();
     refresh();
     drawingActivity();
@@ -647,7 +754,10 @@ canvas.onkeydown = (event) => {
 $('undo').onclick = () => {
   if (busy || pointer !== null) return;
   const previous = history.pop();
-  if (previous) composition.restore(previous);
+  if (previous) {
+    composition.restore(previous);
+    draftDirty = true;
+  }
   transformControl = null;
   upload = null;
   refresh();
@@ -789,6 +899,8 @@ $('settings-form').onsubmit = async (e) => {
     const storage = saveStaffToken(next);
     temporaryToken = storage ? '' : next;
     preferred = selection;
+    draftDirty = true;
+    saveDraft();
     retryPendingRounds();
     settings.close();
     say(
@@ -835,6 +947,7 @@ $('send').onclick = async () => {
       throw new Error('端末の接続が変わりました。もう一度「完成」を押してください。');
     const id = await submitDrawing(token, upload, owner, lease.slot);
     saveReceipt(id, composition.name, canvas);
+    await draft?.clear();
     showReceipt(id);
   } catch (error) {
     say(
@@ -856,3 +969,26 @@ window.setInterval(retryPendingRounds, 30000);
 if (slotIds.includes(savedCard)) showReceipt(savedCard);
 else if (currentToken()) cardStatus('描き始めると、空いているカード番号を確保します。');
 refresh();
+
+if (draft && !submittedCard) {
+  $('begin-drawing').disabled = true;
+  draft.read().then((saved) => {
+    if (!saved?.drawing || !Number.isFinite(saved.startedAt) || submittedCard) return;
+    composition.restore(saved.drawing);
+    composition.nextId = saved.nextId;
+    owner = saved.owner;
+    lease = saved.lease;
+    preferred = saved.preferred;
+    drawingStartedAt = saved.startedAt;
+    const { x, y, size } = saved.view;
+    drawingViewport.setView(x, y, size);
+    showWorkshopPhase('studio', { focus: false });
+    drawingTimeGuide.start(drawingStartedAt);
+    if (lease) showReservedCard();
+    refresh();
+    say('描きかけの絵を復元しました。');
+  }).catch(() => {
+    say('この端末に保存した絵を読み込めませんでした。');
+  }).finally(() => { $('begin-drawing').disabled = false; });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) saveDraft(); });
+}

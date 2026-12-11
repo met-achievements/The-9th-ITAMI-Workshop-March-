@@ -1,0 +1,28 @@
+.local-mode-entry {
+  margin: 12px 0 16px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--light);
+}
+.local-mode-entry h3 { margin: 0 0 8px; }
+.local-mode-entry img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+.local-mode-entry p { margin: 8px 0 0; }
+
+[data-concept] #local-pc-monitor {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
+#local-pc-monitor iframe { display: block; width: 100%; height: 100%; border: 0; }

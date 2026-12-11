@@ -216,7 +216,13 @@ h2,
   border: 1px solid #cbd7ce;
   border-radius: 9px;
   overflow: hidden;
+  touch-action: none;
   box-shadow: 0 2px 4px #2036290a;
+}
+.paper-content {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
 }
 canvas#sheet {
   display: block;

@@ -1,0 +1,75 @@
+html[data-local-phone] .bar { padding: 8px 14px; min-height: 0; }
+html[data-local-phone] .bar .brand-logo { width: 148px; }
+html[data-local-phone] .bar nav,
+html[data-local-phone] :is(#show-instructions, #drawing-time-guide, #drawing-time-note) { display: none; }
+html[data-local-phone] .wrap { width: min(100%, 620px); padding: 12px 8px 20px; }
+html[data-local-phone][data-surface='studio'] #studio { display: block; }
+html[data-local-phone][data-surface='studio'] #studio[hidden] { display: none; }
+html[data-local-phone][data-surface='studio'] .studio-heading { margin: 0 6px 8px; }
+.local-card-number { color: var(--accent); font-size: .9rem; font-weight: 750; }
+html[data-local-phone][data-surface='studio'] .studio-workbench {
+  display: block;
+}
+html[data-local-phone][data-surface='studio'] .studio-workbench > .canvas-frame {
+  display: block;
+  padding: 8px;
+  border-radius: 14px;
+}
+html[data-local-phone][data-surface='studio'] .canvas-guide { display: none; }
+html[data-local-phone][data-surface='studio'] .drawing-stage {
+  display: block;
+  margin: 0;
+  container-type: normal;
+}
+.local-zoom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 0 0 8px;
+}
+.local-zoom button { border-radius: 9px; min-width: 44px; padding: 0 7px; font-size: .82rem; }
+.local-zoom output { text-align: center; min-width: 3ch; font-variant-numeric: tabular-nums; font-size: .8rem; }
+#pan-guide { font-size: .8rem; color: var(--muted); }
+html[data-local-phone][data-surface='studio'] .drawing-stage .paper {
+  width: 100%;
+  max-width: none;
+  border: 0;
+  border-radius: 6px;
+}
+html[data-local-phone][data-surface='studio'] .studio-tool-rail {
+  margin-top: 6px;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9px;
+}
+html[data-local-phone][data-surface='studio'] .studio-tool-rail button {
+  min-height: 48px;
+  padding: 2px 0;
+  font-size: .72rem;
+}
+html[data-local-phone][data-surface='studio'] .studio-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  margin: 10px 0 0;
+  min-width: 0;
+  gap: 10px;
+}
+html[data-local-phone][data-surface='studio'] .studio-actions > :is(#choose-template, .finish) { grid-area: auto; }
+html[data-local-phone][data-surface='studio'] .studio-workbench > .template-controls {
+  margin-top: 8px;
+}
+#local-finished-image {
+  display: block;
+  width: min(60%, 300px);
+  height: auto;
+  aspect-ratio: 1;
+  margin: 12px auto;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}

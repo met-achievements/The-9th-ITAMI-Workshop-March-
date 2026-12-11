@@ -1,6 +1,6 @@
 import { slot, currentWork, asset } from './slot.js';
-import { clearReceipt, readGameDrawing, readReceipt } from '../receipt.js?v=4';
-import { personalBests, queueRound, retryPendingRounds, syncEventRounds } from '../event-ranking.js';
+import { clearReceipt, readGameDrawing, readRankingRelay, readReceipt } from '../receipt.js?v=5';
+import { personalBests, queueRound, retryPendingRounds, syncEventRounds } from '../event-ranking.js?v=2';
 import { storedToken } from '../upload.js?v=5';
 const $ = (id) => document.getElementById(id);
 const gameButton = $('play-waiting');
@@ -11,6 +11,7 @@ const markerDialog = $('marker-dialog');
 const receptionMenu = $('reception-menu');
 const query = new URLSearchParams(location.search);
 const fromReceipt = query.get('play') === '1';
+const rankingRelay = readReceipt() === slot ? readRankingRelay(slot) : null;
 const eventStation = slot && (Boolean(storedToken()) || readReceipt() === slot);
 let gameDrawing = slot ? readGameDrawing(slot) : null;
 let openOnce = fromReceipt;
@@ -82,7 +83,7 @@ async function refreshGameRanking() {
   if (!eventStation) return;
   const frame = gameFrame.contentWindow;
   try {
-    const rounds = await syncEventRounds();
+    const rounds = await syncEventRounds(rankingRelay);
     frame?.postMessage({
       type: 'oekaki-wait-game:ranking', scores: personalBests(rounds),
       recorded: rounds.filter((round) => round.card === slot).map((round) => round.id),
@@ -199,6 +200,7 @@ async function check() {
         '送信したばかりのときは、このまま少し待ってね。画面は自動で更新されます。',
       );
   } catch {
+    if (fromReceipt && generationState === 'pending') updateWaitingGame();
     message(
       '作品の情報を取得できませんでした',
       'インターネットの接続を確認してください。自動で再確認します。',
