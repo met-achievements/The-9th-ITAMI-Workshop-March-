@@ -24,7 +24,7 @@ export function workshopPages(studioPage, monitorPage, published = false) {
     .replace('data-phase="start"', 'data-phase="studio" data-local-phone')
     .replace(/<a class="brand" href="\.\/">(.*?)<\/a>/, '<span class="brand">$1</span>')
     .replace("connect-src 'self' https://api.github.com", published ? "connect-src 'self' https://0.peerjs.com wss://0.peerjs.com" : "connect-src 'self'; frame-src 'self'")
-    .replace('</head>', `  <link rel="stylesheet" href="${assetPath}phone.css?v=2">\n  </head>`)
+    .replace('</head>', `  <link rel="stylesheet" href="${assetPath}phone.css?v=3">\n  </head>`)
     .replace(/<script src="studio\.js[^"]*" type="module"><\/script>/,
       `<script src="${assetPath}phone.js?v=2" type="module"></script>`);
   return { ordinaryStudio, studio, monitor };
