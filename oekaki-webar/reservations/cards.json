@@ -3,22 +3,6 @@
     "owner": "f4a7436f4d1f66cea77ae710ad332730",
     "expires": 1797001356558
   },
-  "11": {
-    "owner": "89656a3c-969c-4303-af55-2fb0de04b602",
-    "drawing": "0a956295caacdb6965d08f4b0018c80d09d6807e"
-  },
-  "12": {
-    "owner": "08a5f93b-eb57-4250-a966-24f24c6c920d",
-    "drawing": "f7de4e893ed8533c3bdf4c5ab5691aafbda1f20b"
-  },
-  "13": {
-    "owner": "82106f22-75ff-41cf-aea9-094d375df5ec",
-    "drawing": "131773db0db336b0396abc246af6c9471af8160d"
-  },
-  "14": {
-    "owner": "3614e74a-0077-4074-9a80-a266e6be11d3",
-    "drawing": "4f92459c7330e8efd6a7bda088a1bb4e340e5c32"
-  },
   "15": {
     "owner": "04f208e8faef8028b088471b7372a011",
     "expires": 1797001446890
@@ -27,25 +11,9 @@
     "owner": "ab05443e-4f50-469b-9094-152b558e7c77",
     "expires": 1796662747721
   },
-  "49": {
-    "owner": "a5fb0c24-3a90-4f10-90b4-a30c864643ce",
-    "drawing": "3391ee67d4d6145220759b4a7a3c1bdefea838cd"
-  },
-  "59": {
-    "owner": "bc690b69-a702-4389-af11-b5753e283ceb",
-    "drawing": "d2d586cf0688d9a27030ae9213f6cfb193afff6e"
-  },
   "60": {
     "owner": "671bcc77-95ce-4bdc-9414-9e0597fe268b",
     "expires": 1796999730218
-  },
-  "65": {
-    "owner": "a11df82e136de353b1fbc3ebd0751450",
-    "drawing": "74bb445efe8f10bca68d547c7c598be41c6a4d01"
-  },
-  "70": {
-    "owner": "d097a6f2-e16e-4e5e-86d7-6d506fb66a37",
-    "drawing": "522fe89447d03b77d6d3384d2b20b91324e7f3e2"
   },
   "06": {
     "owner": "8e4cbf4d-b419-4d1b-a0d7-d4b174881da8",
@@ -55,32 +23,12 @@
     "owner": "6c717a6d-532e-4508-a931-b7ded82f1942",
     "drawing": "26827feea21465fc42ca4fe8fe4d3e68c13c1760"
   },
-  "03": {
-    "owner": "7a357213-c373-4c10-9ce9-6cdf43ae05cb",
-    "drawing": "76d57a9105c1303f1d2077bc671e70b073235761"
-  },
-  "02": {
-    "owner": "c998ec96f5d74522694dff6d5d955771",
-    "drawing": "969085266ddd3869a7752809cdfc3b0b601df5c4"
-  },
   "04": {
     "owner": "3412d8fe-f05d-4d6b-9cd3-ab90b301b856",
     "drawing": "f321d486b59b805dc9b654264d86614d4a3ba2ca"
   },
-  "07": {
-    "owner": "afd24675-a605-4a34-b3b2-6dec32e673e4",
-    "drawing": "f08b3d6c9e7c42b0188d0f62f019d4c61b2f6822"
-  },
   "09": {
     "owner": "8d870cd6c4b96027cbaf694216913470",
     "expires": 1797000216629
-  },
-  "01": {
-    "owner": "303b51e4-b81f-45a0-bff9-956790573665",
-    "drawing": "9b50e795b28c96b1df789d6c44bd3ae72fc68ec9"
-  },
-  "05": {
-    "owner": "21e9c5549f25ab0fed1160fdb68aef99",
-    "drawing": "0ccf6359263ad211c2a2876017c06c3e63456ce8"
   }
 }
