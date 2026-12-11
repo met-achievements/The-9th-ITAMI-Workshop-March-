@@ -11,9 +11,11 @@ const paper = canvas.closest('.paper');
 const { view, setView, zoom, minimumSize } = drawingViewport;
 const published = location.pathname.endsWith('/pairing-draw.html');
 const [peerId, roomId, secret] = location.hash.slice(1).split('.');
-const session = published ? roomId : new URL(location.href).searchParams.get('session');
+const params = new URL(location.href).searchParams;
+const session = published ? roomId : params.get('session');
+const invite = published ? secret : params.get('invite');
 const siteRoot = published ? './' : '/';
-const storageKey = 'local-workshop:' + session;
+const storageKey = 'local-workshop:' + session + (published && params.get('v') === '3' ? '' : ':' + invite);
 let writer;
 try { writer = sessionStorage.getItem(storageKey + ':writer'); } catch { /* Storage is optional. */ }
 if (!writer) {
@@ -22,8 +24,9 @@ if (!writer) {
   try { sessionStorage.setItem(storageKey + ':writer', writer); } catch { /* Storage is optional. */ }
 }
 const layerDraft = openDrawingDraft(storageKey + ':' + writer, storageKey + ':layers');
-const remote = published ? (await import('../pairing-transport.js?v=2')).createRemote({ peerId, session, secret, writer }) : null;
-const endpoint = `/_local/state?session=${encodeURIComponent(session)}`;
+const remote = published ? (await import('../pairing-transport.js?v=3')).createRemote({ peerId, session, secret, writer }) : null;
+const connectionQuery = new URLSearchParams({ session, invite }).toString();
+const endpoint = '/_local/state?' + connectionQuery;
 let dirty = false;
 let moved = true;
 let sending = false;
@@ -32,6 +35,9 @@ let checkingNumber = false;
 let timer;
 let stopped = false;
 let connecting = true;
+let initialRequest = false;
+let connectTimer;
+const presenceTimer = remote ? setInterval(() => { if (!document.hidden) schedule(); }, 4500) : undefined;
 let completionImage = '';
 let card = '';
 let registration = '';
@@ -86,7 +92,7 @@ installCardPicker([cardButton], async (selection) => {
     await previewTask;
     if (stopped || completionImage) throw new Error('作品の受付中です。');
     const body = { card: selection };
-    const response = remote ? await remote.request('number', body) : await fetch('/_local/number?session=' + encodeURIComponent(session), {
+    const response = remote ? await remote.request('number', body) : await fetch('/_local/number?' + connectionQuery, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Drawing-Writer': writer },
       body: JSON.stringify(body),
@@ -115,8 +121,27 @@ $('receipt').innerHTML = `
   </div>
 `;
 
-function status(message) {
-  if ($('card-status').textContent !== message) $('card-status').textContent = message;
+const phoneStatus = $('card-status');
+phoneStatus.insertAdjacentHTML('afterend', '<button type="button" id="retry-phone" hidden>PCにつなぎ直す</button>');
+const retryButton = $('retry-phone');
+retryButton.onclick = reconnect;
+
+function status(message, { retry = false, help = false } = {}) {
+  if (phoneStatus.textContent !== message) phoneStatus.textContent = message;
+  phoneStatus.classList.toggle('phone-connection-help', retry || help);
+  retryButton.hidden = !retry;
+}
+
+function reconnect() {
+  if (stopped) return;
+  if (connecting) {
+    connect();
+    return;
+  }
+  moved = true;
+  clearTimeout(timer);
+  timer = undefined;
+  schedule(0);
 }
 
 function schedule(delay = 70) {
@@ -151,6 +176,7 @@ function showCard(state) {
 function showCompleted(image, preview) {
   completionImage = image;
   stopped = true;
+  clearInterval(presenceTimer);
   controls?.close();
   cardButton.disabled = true;
   clearTimeout(layerTimer);
@@ -187,11 +213,15 @@ function showCompleted(image, preview) {
 function stopOnClosedRoom(code) {
   if (!connecting && !stopped) storeDraft(canvas.toDataURL('image/png'));
   stopped = true;
+  clearTimeout(connectTimer);
+  clearInterval(presenceTimer);
   controls?.close();
+  remote?.close();
   cardButton.disabled = true;
   $('tools').disabled = true;
-  status(code === 409 ? 'このQRはすでに接続中です。最初に開いたタブに戻ってください。'
-    : 'このQRの受付は終了しました。続けるにはPCの新しいQRを読み取ってください。');
+  status(code === 409
+    ? 'このQRは別のタブで使用中です。元のタブに戻るか、PCで「接続用QRを作り直す」を押してください。'
+    : 'このQRは期限切れです。PCに表示されている新しいQRを読み取ってください。', { help: true });
 }
 
 async function loadImage(source) {
@@ -227,11 +257,15 @@ async function updateControls({ data }) {
 }
 
 async function connect() {
+  if (initialRequest || stopped || !connecting) return;
+  clearTimeout(connectTimer);
+  initialRequest = true;
   let draft;
   try { draft = JSON.parse(sessionStorage.getItem(storageKey + ':draft')); } catch { /* Use the PC copy. */ }
   if (draft?.complete) {
     showCard(draft);
     showCompleted(draft.image);
+    initialRequest = false;
     return;
   }
   try {
@@ -264,12 +298,15 @@ async function connect() {
     connecting = false;
     cardButton.disabled = false;
     $('tools').disabled = false;
-    controls = remote ? remote.controls() : new EventSource(`/_local/events?session=${encodeURIComponent(session)}&controls=1`);
+    controls = remote ? remote.controls() : new EventSource('/_local/events?' + connectionQuery + '&controls=1&writer=' + writer);
     controls.addEventListener('message', updateControls);
+    controls.addEventListener(remote ? 'connectionlost' : 'error', reconnect);
     schedule(0);
   } catch {
-    status('ノートPCに再接続しています…');
-    setTimeout(connect, 500);
+    status('PCに接続できません。PCの画面を開いたまま、もう一度お試しください。', { retry: true });
+    connectTimer = setTimeout(connect, 2500);
+  } finally {
+    initialRequest = false;
   }
 }
 
@@ -343,7 +380,7 @@ async function publish() {
       return;
     }
     if (!response.ok) throw new Error();
-    status('ノートPCと接続中');
+    status('PCと接続中');
     if (finalImage) {
       showCard(await response.json());
       showCompleted(finalImage, canvas);
@@ -351,8 +388,8 @@ async function publish() {
   } catch {
     dirty ||= capture;
     moved = true;
-    nextDelay = 500;
-    status('再接続中。絵はスマホに残っています。');
+    nextDelay = 2500;
+    status('PCへの再接続を待っています。絵はスマホに残っています。', { retry: true });
   } finally {
     sending = false;
     if (dirty || moved || completionImage || (pendingControl && pendingControl.id !== lastControl?.id)) schedule(nextDelay);
@@ -390,14 +427,18 @@ observeDrawing({
     schedule();
   },
 });
-document.addEventListener('visibilitychange', () => { if (document.hidden) saveLayers(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) saveLayers();
+  else reconnect();
+});
+window.addEventListener('online', reconnect);
 window.addEventListener('pagehide', () => {
   stopWorkWatch?.();
   saveLayers();
   if (!connecting && !stopped) storeDraft(canvas.toDataURL('image/png'));
 });
 $('tools').disabled = true;
-status('ノートPCに接続しています…');
+status('PCに接続しています…');
 showWorkshopPhase('studio', { focus: false });
 if (published && !/^(?:[a-f\d]{32}\.){2}[a-f\d]{32}$/.test(location.hash.slice(1))) stopOnClosedRoom(410);
 else connect();

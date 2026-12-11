@@ -1,94 +1,48 @@
-const settings = document.getElementById('settings');
-const qr = document.getElementById('local-pair-qr');
-const status = document.getElementById('local-pair-status');
-const openPairedMonitor = document.getElementById('open-paired-monitor');
 const monitor = document.getElementById('local-pc-monitor');
 const frame = monitor.querySelector('iframe');
-let events;
-let previousPairing;
-const published = openPairedMonitor.getAttribute('href') !== '/monitor';
-let host;
+const buttons = document.querySelectorAll('[data-open-phone]');
+const monitorUrl = monitor.dataset.monitorUrl;
+const published = monitorUrl !== '/monitor';
+let hostTask;
 
-function openMonitor() {
-  if (published) {
-    if (!monitor.open) {
-      frame.src = openPairedMonitor.href;
-      monitor.showModal();
-      frame.focus();
-    }
-    return;
-  }
-  const inStudio = document.documentElement.dataset.phase === 'studio';
-  const editingToken = Boolean(document.getElementById('token').value);
-  if (!inStudio && !editingToken) {
-    location.assign(openPairedMonitor.href);
-    return;
-  }
+function startHostedPairing() {
+  hostTask ??= import('../pairing-host.js?v=4')
+    .then(({ createHost }) => createHost())
+    .catch((error) => {
+      hostTask = undefined;
+      throw error;
+    });
+  return hostTask;
+}
+
+for (const button of buttons) button.addEventListener('click', async () => {
   if (monitor.open) return;
-  frame.src = openPairedMonitor.href;
-  monitor.showModal();
-  frame.focus();
-}
-
-openPairedMonitor.addEventListener('click', (event) => {
-  event.preventDefault();
-  openMonitor();
-});
-
-async function startHostedPairing() {
-  if (host) return;
+  const status = document.getElementById(button.closest('#settings') ? 'setup-phone-status' : 'open-phone-status');
+  status.hidden = true;
+  for (const opener of buttons) opener.disabled = true;
   try {
-    const { createHost } = await import('../pairing-host.js?v=3');
-    if (!host) host = createHost({ qr, status, openPairedMonitor, openMonitor });
+    if (published) await startHostedPairing();
+    frame.src = monitorUrl;
+    monitor.showModal();
+    frame.focus();
   } catch {
-    status.textContent = '接続を準備できませんでした。端末設定を開き直してください。';
+    status.textContent = '接続画面を開けませんでした。もう一度「スマホで描く」を押してください。';
+    status.hidden = false;
+  } finally {
+    for (const opener of buttons) opener.disabled = false;
   }
-}
+});
 
 if (published) {
-  try { if (sessionStorage.getItem('oekaki-webar:public-pairing')) startHostedPairing(); }
-  catch { /* The staff can still open the pairing QR. */ }
+  try {
+    if (sessionStorage.getItem('oekaki-webar:public-pairing')) startHostedPairing().catch(() => {});
+  } catch { /* Pairing is available through the button when storage is unavailable. */ }
 }
 
-settings.addEventListener('toggle', () => {
-  if (published) {
-    if (settings.open) startHostedPairing();
-    return;
-  }
-  if (!settings.open) {
-    events?.close();
-    events = undefined;
-    previousPairing = undefined;
-    qr.hidden = true;
-    openPairedMonitor.hidden = true;
-    return;
-  }
-  if (events) return;
-  status.textContent = '接続用QRを表示しています…';
-  events = new EventSource('/_local/pairing');
-  events.addEventListener('message', ({ data }) => {
-    if (!settings.open) return;
-    const pairing = JSON.parse(data);
-    const justConnected = previousPairing?.session === pairing.session && !previousPairing.connected && pairing.connected;
-    if (qr.dataset.session !== pairing.session) {
-      qr.src = '/_local/qr?session=' + pairing.session;
-      qr.dataset.session = pairing.session;
-    }
-    previousPairing = pairing;
-    qr.hidden = pairing.connected || pairing.complete;
-    openPairedMonitor.hidden = !qr.hidden;
-    status.textContent = pairing.complete ? '前の作品が完成しました。' : pairing.connected ? 'スマホと接続中です。'
-      : 'スマホとPCを同じネットワークにつなぎ、スマホのカメラで読み取ってください。';
-    if (justConnected && !pairing.complete) openMonitor();
-  });
-  events.addEventListener('error', () => {
-    if (settings.open) status.textContent = 'PCに再接続しています…';
-  });
+monitor.addEventListener('close', () => {
+  // A quick reopen can happen before the previous close event is delivered.
+  if (!monitor.open) frame.removeAttribute('src');
 });
-
-monitor.addEventListener('close', () => frame.removeAttribute('src'));
 window.addEventListener('message', (event) => {
-  if (event.origin === location.origin && event.source === frame.contentWindow && event.data === 'workshop-close-monitor') {
-    monitor.close();
-  }
+  if (event.origin === location.origin && event.source === frame.contentWindow && event.data === 'workshop-close-monitor') monitor.close();
 });

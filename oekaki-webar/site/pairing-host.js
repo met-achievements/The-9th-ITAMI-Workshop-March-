@@ -1,9 +1,9 @@
 import qrcode from './vendor/workshop-qrcode.mjs';
 import { saveStaffToken, storedToken } from './upload.js';
-import { createWorkshopSession, key, messageLimit, validId } from './pairing-session.js?v=3';
+import { createWorkshopSession, key, messageLimit, validId } from './pairing-session.js?v=4';
 import { createPeer, pairingResponse } from './pairing-transport.js';
 
-export function createHost({ qr, status, openPairedMonitor, openMonitor }) {
+export function createHost() {
   const storageKey = 'oekaki-webar:public-pairing';
   let saved;
   try {
@@ -11,14 +11,17 @@ export function createHost({ qr, status, openPairedMonitor, openMonitor }) {
     if (validId.test(entry?.peerId) && validId.test(entry?.secret) && validId.test(entry?.room?.id)) saved = entry;
   } catch { /* The current PC tab can still accept drawings. */ }
   const room = createWorkshopSession({ saved: saved?.room, readToken: storedToken, onToken: saveStaffToken });
-  const peerId = saved?.peerId ?? key();
+  let peerId = saved?.peerId ?? key();
   const completed = new Map();
   const events = new EventTarget();
   let secret = saved?.secret ?? key();
   let currentSession = room.session;
   let ready = false;
   let activeChannel;
+  let presenceTimer;
   let peer;
+  let starting = false;
+  let suspended = false;
   let reconnectTimer;
   let invitation;
   let checkpointTimer;
@@ -30,31 +33,29 @@ export function createHost({ qr, status, openPairedMonitor, openMonitor }) {
     catch { /* The current drawing remains in the PC and smartphone. */ }
   }
   window.addEventListener('pagehide', () => {
+    suspended = true;
     checkpoint();
     clearTimeout(reconnectTimer);
+    clearTimeout(presenceTimer);
     peer?.destroy();
   });
-  window.addEventListener('pageshow', (event) => { if (event.persisted) start(); });
+  window.addEventListener('pageshow', (event) => {
+    if (!event.persisted) return;
+    suspended = false;
+    start();
+  });
 
   function setInvitation() {
-    const url = new URL('./pairing-draw.html?v=3', location.href);
+    const url = new URL('./pairing-draw.html?v=4', location.href);
     url.hash = [peerId, room.session, secret].join('.');
     const image = qrcode(0, 'M');
     image.addData(url.href);
     image.make();
     invitation = { url: url.href, qr: 'data:image/svg+xml,' + encodeURIComponent(image.createSvgTag(5, 20)) };
-    qr.src = invitation.qr;
     checkpoint();
   }
 
-  function render(pairing = room.snapshot('pairing')) {
-    qr.hidden = !ready || pairing.connected || pairing.complete;
-    openPairedMonitor.hidden = !pairing.connected && !pairing.complete;
-    status.textContent = pairing.complete ? '前の作品が完成しました。'
-      : pairing.connected ? 'スマホと接続中です。'
-        : ready ? 'スマホのカメラでQRを読み取ってください。'
-          : '接続用QRを準備しています…';
-  }
+  const publish = (state) => events.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(state) }));
 
   function send(channel, message) {
     if (!channel?.open) return;
@@ -63,10 +64,9 @@ export function createHost({ qr, status, openPairedMonitor, openMonitor }) {
     } catch { channel.close(); }
   }
 
-  let previous = room.snapshot('pairing');
   room.subscribe((topic, state) => {
     if (topic === 'monitor') {
-      events.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(state) }));
+      publish(state);
       checkpointTimer ??= setTimeout(checkpoint, 1000);
     }
     if (topic === 'phone') send(activeChannel, { type: 'phone', state });
@@ -78,22 +78,31 @@ export function createHost({ qr, status, openPairedMonitor, openMonitor }) {
         currentSession = room.session;
       }
       secret = key();
-      activeChannel?.close();
+      clearTimeout(presenceTimer);
+      const previous = activeChannel;
       activeChannel = undefined;
+      previous?.close();
       setInvitation();
     }
-    if (topic === 'pairing') {
-      const justConnected = !previous.connected && state.connected && !state.complete;
-      previous = state;
-      render(state);
-      if (justConnected) openMonitor();
-    }
+    if (topic === 'pairing') publish(state);
   });
 
   function handleChannel(channel) {
     let processing = false;
+    let connected;
+    function expectPhoneUpdate() {
+      clearTimeout(presenceTimer);
+      presenceTimer = setTimeout(() => {
+        if (activeChannel !== channel) return;
+        if (processing) expectPhoneUpdate();
+        else room.disconnect(connected.session, connected.writer);
+      }, 15000);
+    }
     channel.on('close', () => {
-      if (activeChannel === channel) activeChannel = undefined;
+      if (activeChannel !== channel) return;
+      clearTimeout(presenceTimer);
+      activeChannel = undefined;
+      if (connected) room.disconnect(connected.session, connected.writer);
     });
     channel.on('data', async (data) => {
       let request;
@@ -126,10 +135,17 @@ export function createHost({ qr, status, openPairedMonitor, openMonitor }) {
           return;
         }
         const result = await room.phone(session, action, writer, input);
-        if (!ranking && result.status < 300 && channel.open && activeChannel !== channel && proof === secret) {
-          activeChannel?.close();
-          activeChannel = channel;
-          send(channel, { type: 'phone', state: room.snapshot('phone') });
+        if (!ranking && result.status < 300 && proof === secret) {
+          if (channel.open && activeChannel !== channel) {
+            const previous = activeChannel;
+            connected = { session, writer };
+            activeChannel = channel;
+            previous?.close();
+            send(channel, { type: 'phone', state: room.snapshot('phone') });
+          } else if (!channel.open && !activeChannel) {
+            room.disconnect(session, writer);
+          }
+          if (activeChannel === channel) expectPhoneUpdate();
         }
         reply(result);
       } catch {
@@ -138,34 +154,45 @@ export function createHost({ qr, status, openPairedMonitor, openMonitor }) {
     });
   }
 
-  function retry() {
+  function retry(error) {
+    if (suspended) return;
     ready = false;
-    render();
-    if (!room.snapshot('pairing').connected) status.textContent = '接続サービスに再接続しています…';
+    if (error?.type === 'unavailable-id') {
+      peer?.destroy();
+      peer = undefined;
+      peerId = key();
+      setInvitation();
+    }
+    publish({ invitationReady: false });
     clearTimeout(reconnectTimer);
     reconnectTimer = setTimeout(start, 4500);
   }
 
   async function start() {
-    if (peer?.disconnected && !peer.destroyed) {
-      peer.reconnect();
-      return;
-    }
-    if (peer && !peer.destroyed) {
-      peer.destroy();
-      peer = undefined;
-    }
+    if (suspended || starting) return;
+    starting = true;
     try {
-      peer = await createPeer(peerId);
+      if (peer?.disconnected && !peer.destroyed) {
+        peer.reconnect();
+        return;
+      }
+      peer?.destroy();
+      const next = await createPeer(peerId);
+      if (suspended) {
+        next.destroy();
+        return;
+      }
+      peer = next;
       peer.on('connection', handleChannel);
       peer.on('open', () => {
         clearTimeout(reconnectTimer);
         ready = true;
-        render();
+        publish({ invitationReady: true });
       });
       peer.on('disconnected', retry);
       peer.on('error', retry);
-    } catch { retry(); }
+    } catch (error) { retry(error); }
+    finally { starting = false; }
   }
 
   const host = {
@@ -174,17 +201,12 @@ export function createHost({ qr, status, openPairedMonitor, openMonitor }) {
     get hasToken() { return room.hasToken; },
     async staff(action, input) { return pairingResponse(await room.staff(room.session, action, input)); },
     monitor() {
-      setTimeout(() => events.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(room.snapshot('monitor')) })), 0);
+      setTimeout(() => publish({ ...room.snapshot('monitor'), ...room.snapshot('pairing'), invitationReady: ready }), 0);
       return events;
-    },
-    reopen() {
-      document.getElementById('local-pc-monitor').querySelector('iframe').contentWindow.location.reload();
     },
   };
   window.workshopPairing = host;
   setInvitation();
-  render();
   start();
-  if (saved?.room?.state?.connected && !saved.room.state.complete) openMonitor();
   return host;
 }

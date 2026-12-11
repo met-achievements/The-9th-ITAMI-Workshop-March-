@@ -16,11 +16,15 @@ body {
   grid-row: 1;
   width: min(100%, 174px);
 }
-.monitor-settings {
-  position: relative;
+.monitor-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   grid-column: 3;
   grid-row: 1;
-  justify-self: end;
+}
+.monitor-settings {
+  position: relative;
 }
 .monitor-settings > summary.button {
   display: flex;
@@ -46,7 +50,7 @@ body {
   font-size: 1.5rem;
 }
 .monitor-settings[open] > summary::after { content: none; }
-.pairing #status {
+.monitor-tools .monitor-connection {
   display: block;
   padding: 8px 12px;
   border-radius: 10px;
@@ -123,7 +127,22 @@ body {
   box-shadow: 0 12px 36px #152d7624;
 }
 .pairing p { margin: 10px 0; color: var(--muted); font-size: .9rem; }
-.qr { display: block; width: min(100%, 190px); height: auto; margin: 0 auto; }
+#join {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  justify-items: center;
+  align-content: safe center;
+  gap: 8px;
+  padding: 16px;
+  overflow: auto;
+  text-align: center;
+  background: white;
+}
+#join h2, #join p { margin: 0; }
+#join .qr { width: min(100%, 212px); height: auto; }
+#phone-link-help { width: min(100%, 320px); }
+#phone-link { width: 100%; margin: 4px 0; }
 .pairing details { font-size: .79rem; }
 .pairing summary { cursor: pointer; }
 .pairing a { overflow-wrap: anywhere; }
@@ -144,7 +163,6 @@ body {
 .pairing > .staff-settings { font-size: .85rem; margin-top: 14px; }
 .staff-settings > summary, .staff-registration > summary { font-weight: 750; }
 .staff-settings > h3 { margin: 12px 0 0; font-size: 1rem; }
-.staff-settings > #join { margin-top: 10px; }
 .staff-registration { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 .staff-settings form { display: grid; margin: 12px 0; gap: 5px; }
 .pairing #staff-token-form > p { margin: 3px 0 0; }
@@ -173,9 +191,7 @@ body {
   font: inherit;
   cursor: pointer;
 }
-#next-drawing { background: var(--surface); color: var(--accent); border-color: var(--line); }
-#save-png:not([hidden]) + #next-drawing { background: var(--accent); color: white; border-color: var(--accent); }
-#return-to-drawing { display: flex; width: 100%; justify-content: center; margin-top: 12px; background: var(--surface); }
+#return-to-drawing { padding: 6px 10px; text-align: center; background: var(--surface); }
 @media (max-width: 560px) {
   [data-concept] .monitor-header {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr) auto;
@@ -208,6 +224,7 @@ body {
 }
 .preview-heading, .preview-surface { grid-column: 1; }
 .monitor-tools fieldset { display: grid; gap: 12px; margin: 0; padding: 0; min-width: 0; border: 0; }
+.monitor-tools > :is(#reset-pairing, #next-drawing, #choose-monitor-card) { width: 100%; margin: 5px 0; }
 .monitor-tools legend { padding: 0; margin-bottom: 12px; color: var(--ink); font-weight: 750; font-size: 1rem; }
 .monitor-tool-buttons { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
 .monitor-tool-buttons button { min-height: 40px; padding: 6px 8px; font-size: .85rem; white-space: normal; }

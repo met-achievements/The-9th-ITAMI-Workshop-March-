@@ -12,8 +12,8 @@ const publishedMonitor = monitor
   .replace(/ data-session="[^"]+" data-monitor-key="[^"]+" data-has-token="[^"]+"/, ' data-published-monitor')
   .replaceAll('="/_local/', '="./pairing/')
   .replaceAll('="/', '="./')
-  .replace(' src="./pairing/qr?session={{session}}"', '')
-  .replace(' href="{{phone}}"', '');
+  .replace(/ src="\.\/pairing\/qr[^"]*"/, '')
+  .replace(' value="{{phone}}"', '');
 await Promise.all([
   mkdir(join(output, 'pairing'), { recursive: true }),
   mkdir(join(output, 'vendor'), { recursive: true }),

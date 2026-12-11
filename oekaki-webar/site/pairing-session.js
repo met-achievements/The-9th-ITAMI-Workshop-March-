@@ -280,7 +280,7 @@ export function createWorkshopSession({ token = '', saved, readToken, onToken = 
 
   function pairingState() {
     const { id: session, state: { connected, complete } } = drawing;
-    return { session, connected, complete };
+    return { session, connected, complete, claimed: Boolean(drawing.writer) };
   }
 
   function phoneState(session) {
@@ -302,20 +302,27 @@ export function createWorkshopSession({ token = '', saved, readToken, onToken = 
     if (drawing.writer && drawing.writer !== writer) return reply(409);
     drawing.writer = writer;
     if (drawing.state.complete) allowRanking(drawing);
+    else if (!drawing.state.connected) updateState(drawing, { connected: true });
     return reply(200, { ...drawing.state, ...phoneState(drawing) });
+  }
+
+  function resetConnection() {
+    if (drawing.working) return reply(423, '受付の処理中です。少し待ってください。');
+    if (drawing.state.complete) return reply(409, '「次のおえかき」から始めてください。');
+    drawing.writer = null;
+    notify('reset', drawing.id);
+    Object.assign(drawing.state, { connected: false, control: null, controlError: '' });
+    notify('monitor', { control: null, controlError: '' });
+    notify('pairing', pairingState());
+    return reply(204);
   }
 
   function nextDrawing() {
     if (drawing.working) return reply(423, '受付の処理中です。少し待ってください。');
-    if (drawing.state.complete) {
-      drawing = newDrawing();
-      notify('new', drawing.id);
-      notify('pairing', pairingState());
-    } else {
-      drawing.writer = null;
-      notify('reset', drawing.id);
-      updateState(drawing, { connected: false, control: null, controlError: '' }, {});
-    }
+    if (!drawing.state.complete) return reply(409, '描きかけの絵を続けるには「接続用QRを作り直す」を押してください。');
+    drawing = newDrawing();
+    notify('new', drawing.id);
+    notify('pairing', pairingState());
     return reply(204);
   }
 
@@ -325,6 +332,14 @@ export function createWorkshopSession({ token = '', saved, readToken, onToken = 
       return { id: drawing.id, state: drawing.state, writer: drawing.writer, sourceSha: drawing.sourceSha };
     },
     get hasToken() { return Boolean(getToken()); },
+    isWriter(session, writer) {
+      return session === drawing.id && Boolean(drawing.writer) && drawing.writer === writer;
+    },
+    disconnect(session, writer) {
+      if (session === drawing.id && drawing.writer === writer && drawing.state.connected && !drawing.state.complete) {
+        updateState(drawing, { connected: false });
+      }
+    },
     snapshot(topic) {
       if (topic === 'pairing') return pairingState();
       if (topic === 'phone') return { ...phoneState(drawing), image: drawing.state.image };
@@ -348,6 +363,7 @@ export function createWorkshopSession({ token = '', saved, readToken, onToken = 
       if (action === 'register') return registerCard(drawing, input);
       if (action === 'import') return importDrawing(drawing, input);
       if (action === 'new') return nextDrawing();
+      if (action === 'reset') return resetConnection();
       if (action === 'control') return queueControl(drawing, input);
       return reply(404);
     },

@@ -37,6 +37,7 @@ export function createRemote({ peerId, session, secret, writer }) {
     channel?.close();
     instance?.destroy();
     for (const request of pending.values()) request.fail(new Error('PCとの接続が切れました。'));
+    if (!closed && channel) changes.dispatchEvent(new Event('connectionlost'));
   }
 
   async function open() {

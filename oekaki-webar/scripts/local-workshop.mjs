@@ -28,13 +28,18 @@ const publishedViewers = new Set(['/vendor/model-viewer.js', '/vendor/aframe.js'
 const saved = process.env.OEKAKI_RESUME_FILE ? JSON.parse(await readFile(process.env.OEKAKI_RESUME_FILE, 'utf8')) : undefined;
 const room = createWorkshopSession({ saved });
 const monitorKey = key();
-const listeners = { pairing: new Set(), monitor: new Set(), phone: new Set() };
+let invite = key();
+let phoneStream;
+const listeners = { monitor: new Set(), phone: new Set() };
 room.subscribe((topic, data) => {
-  if (topic === 'new') {
-    for (const response of [...listeners.monitor, ...listeners.phone]) response.end();
+  if (topic === 'new' || topic === 'reset') {
+    invite = key();
+    phoneStream = undefined;
+    for (const response of listeners.phone) response.end();
+    if (topic === 'new') for (const response of listeners.monitor) response.end();
     return;
   }
-  for (const response of listeners[topic] ?? []) sendState(response, data);
+  for (const response of listeners[topic === 'pairing' ? 'monitor' : topic] ?? []) sendState(response, data);
 });
 const interfaces = Object.entries(networkInterfaces())
   .flatMap(([name, addresses]) => (addresses ?? []).filter(({ family, internal, address }) =>
@@ -104,37 +109,42 @@ const server = createServer(async (request, response) => {
     const route = url.pathname;
     const session = url.searchParams.get('session');
     const active = session === room.session;
+    const invited = active && url.searchParams.get('invite') === invite;
     const isPc = request.socket.remoteAddress === '127.0.0.1';
     if (request.method === 'POST') {
       if (request.headers.origin !== 'http://' + request.headers.host) return respond(response, 403);
       const writer = request.headers['x-drawing-writer'];
       if (route === '/_local/ranking') return reply(response, await room.phone(session, 'ranking', writer, await readJson(request)));
-      if (route === '/_local/number' && writer) return reply(response, await room.phone(session, 'number', writer, await readJson(request)));
-      if (route === '/_local/state' && active) {
+      if (route === '/_local/number' && writer) return invited
+        ? reply(response, await room.phone(session, 'number', writer, await readJson(request))) : respond(response, 410);
+      if (route === '/_local/state') {
+        if (!invited) return respond(response, 410);
         const update = await readJson(request);
         return reply(response, await room.phone(session, 'update', update?.writer, update));
       }
       if (!isPc || request.headers['x-monitor-key'] !== monitorKey) return respond(response, active ? 403 : 410);
       if (!active) return respond(response, 410);
       const action = route.slice('/_local/'.length);
-      if (!route.startsWith('/_local/') || !['new', 'register', 'import', 'control', 'number'].includes(action)) return respond(response, 404);
-      return reply(response, await room.staff(session, action, action === 'new' ? undefined : await readJson(request)));
+      if (!route.startsWith('/_local/') || !['new', 'reset', 'register', 'import', 'control', 'number'].includes(action)) return respond(response, 404);
+      const body = ['new', 'reset'].includes(action) ? undefined : await readJson(request);
+      return reply(response, await room.staff(session, action, body));
     }
     if (request.method !== 'GET') return respond(response, 405);
-    if (route === '/_local/state') return reply(response, await room.phone(session, 'connect', request.headers['x-drawing-writer']));
-    const phone = `${phoneOrigin}/draw?session=${room.session}`;
+    if (route === '/_local/state') return invited
+      ? reply(response, await room.phone(session, 'connect', request.headers['x-drawing-writer'])) : respond(response, 410);
+    const phone = `${phoneOrigin}/draw?session=${room.session}&invite=${invite}`;
     if (route === '/' || route === '/index.html') {
       return respond(response, 200, isPc ? ordinaryStudio : studioPage, types['.html']);
     }
     if (route === '/monitor') return isPc ? respond(response, 200, monitor
-      .replaceAll('{{session}}', room.session).replace('{{phone}}', phone).replace('{{monitorKey}}', monitorKey)
+      .replaceAll('{{session}}', room.session).replaceAll('{{invite}}', invite).replace('{{phone}}', phone).replace('{{monitorKey}}', monitorKey)
       .replace('{{hasToken}}', String(room.hasToken)), types['.html'])
       : respond(response, 403, 'スマホではノートPCのQRを読み取ってください。');
-    if (route === '/draw') return /^[a-f\d]{32}$/.test(url.searchParams.get('session')) ? respond(response, 200, studio, types['.html'])
-      : respond(response, 410, 'ノートPCの新しいQRを読み取ってください。');
-    if (route === '/_local/pairing') return isPc ? subscribe(response, listeners.pairing, room.snapshot('pairing')) : respond(response, 403);
+    if (route === '/draw') return invited ? respond(response, 200, studio, types['.html'])
+      : respond(response, 410, 'PCの「接続用QRを作り直す」から、新しいQRを読み取ってください。');
     if ((route === '/_local/qr' || route === '/_local/events') && !active) return respond(response, 410);
     if (route === '/_local/qr') {
+      if (!isPc || !invited) return respond(response, 410);
       const qr = qrcode(0, 'M');
       qr.addData(phone);
       qr.make();
@@ -142,9 +152,20 @@ const server = createServer(async (request, response) => {
     }
     if (route === '/_local/events') {
       const controls = url.searchParams.has('controls');
-      if (!isPc && !controls) return respond(response, 403);
-      const topic = controls ? 'phone' : 'monitor';
-      return subscribe(response, listeners[topic], room.snapshot(topic));
+      if (!controls) return isPc
+        ? subscribe(response, listeners.monitor, { ...room.snapshot('monitor'), ...room.snapshot('pairing') })
+        : respond(response, 403);
+      const writer = url.searchParams.get('writer');
+      if (!invited || !room.isWriter(session, writer)) return respond(response, 410);
+      const previous = phoneStream;
+      phoneStream = response;
+      previous?.end();
+      response.on('close', () => {
+        if (phoneStream !== response) return;
+        phoneStream = undefined;
+        room.disconnect(session, writer);
+      });
+      return subscribe(response, listeners.phone, room.snapshot('phone'));
     }
     if (route === '/christmas-game/' && url.searchParams.has('local')) return respond(response, 200, game, types['.html']);
     if (route === '/vendor/workshop-qrcode.mjs') return respond(response, 200, await readFile(new URL('./vendor/qrcode.mjs', import.meta.url)), types['.mjs']);
@@ -170,5 +191,5 @@ server.on('error', (error) => { console.error(error.message); process.exitCode =
 server.listen(port, '0.0.0.0', () => {
   const activePort = server.address().port;
   phoneOrigin = `http://${host}:${activePort}`;
-  console.log(`ノートPC: http://localhost:${activePort}/\niPadで直接描く: ${phoneOrigin}/\nスマホ接続: ノートPCの端末設定からQRを読み取る`);
+  console.log(`ノートPC: http://localhost:${activePort}/\niPadで直接描く: ${phoneOrigin}/\nスマホ接続: ノートPCの「スマホで描く」からQRを読み取る`);
 });

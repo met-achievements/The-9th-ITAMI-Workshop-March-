@@ -18,6 +18,8 @@ const timePanel = $('pc-time-guide');
 const timeGuide = $('drawing-time-guide') ? createDrawingTimeGuide() : null;
 const staffSettings = document.querySelector('.staff-settings');
 const joinPanel = $('join');
+const qr = joinPanel.querySelector('.qr');
+const invitationLink = $('phone-link');
 const returnToDrawing = $('return-to-drawing');
 
 const header = document.querySelector('.monitor-header');
@@ -31,9 +33,11 @@ settings.addEventListener('toggle', () => {
   settingsToggle.textContent = settings.open ? '×' : '設定';
   settingsToggle.setAttribute('aria-label', settings.open ? '設定を閉じる' : '設定');
 });
-pairing.append(returnToDrawing);
 settings.append(settingsToggle, pairing);
-header.append(timePanel, settings);
+const headerActions = document.createElement('div');
+headerActions.className = 'monitor-header-actions';
+headerActions.append(returnToDrawing, settings);
+header.append(timePanel, headerActions);
 
 const preview = document.querySelector('.preview');
 preview.removeAttribute('aria-labelledby');
@@ -60,14 +64,18 @@ if (window.parent !== window) returnToDrawing.addEventListener('click', (event) 
   window.parent.postMessage('workshop-close-monitor', location.origin);
 });
 
-if (host) {
-  const invitation = host.invitation;
-  $('phone-link').href = invitation.url;
-  joinPanel.querySelector('.qr').src = invitation.qr;
-  joinPanel.querySelector('p').textContent = 'スマホのカメラでQRを読み取ってください。';
-}
-$('phone-link').textContent = $('phone-link').href;
 if (hasToken === true || hasToken === 'true') $('staff-token').placeholder = 'このPCで設定済み';
+
+$('copy-phone-link').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(invitationLink.value);
+    $('copy-phone-status').textContent = 'コピーしました。リンクをスマホに送って開いてください。';
+  } catch {
+    invitationLink.focus();
+    invitationLink.select();
+    $('copy-phone-status').textContent = '選択したリンクをコピーしてください。';
+  }
+};
 
 function updateStatus(message) {
   if ($('status').textContent !== message) $('status').textContent = message;
@@ -83,6 +91,7 @@ function updateTimeGuide() {
 function render({ data }) {
   const changes = JSON.parse(data);
   Object.assign(state, changes);
+  if (!state.viewport) return;
   if (changes.startedAt !== undefined || changes.connected !== undefined || changes.complete !== undefined) updateTimeGuide();
   const { image, viewport, connected, complete, card, registration, drawingFile, numberStatus, numberError } = state;
   if (changes.image !== undefined) {
@@ -90,7 +99,19 @@ function render({ data }) {
     $('artwork').hidden = !image;
     $('paper-note').hidden = Boolean(image);
   }
-  joinPanel.hidden = connected;
+  const { claimed, invitationReady = !host } = state;
+  joinPanel.hidden = connected || complete || claimed;
+  qr.hidden = !invitationReady;
+  $('phone-link-help').hidden = !invitationReady;
+  if (host && invitationReady) {
+    const invitation = host.invitation;
+    if (qr.getAttribute('src') !== invitation.qr) qr.src = invitation.qr;
+    invitationLink.value = invitation.url;
+  }
+  const joinMessage = invitationReady
+    ? (host ? 'スマホのカメラでQRを読み取ってください。' : 'スマホとPCを同じネットワークにつなぎ、QRを読み取ってください。')
+    : '接続用QRを準備しています…';
+  if ($('join-message').textContent !== joinMessage) $('join-message').textContent = joinMessage;
   $('connected-note').hidden = !connected || complete;
   $('viewport-frame').hidden = !connected || complete;
   $('zoom-label').hidden = !connected || complete;
@@ -100,9 +121,11 @@ function render({ data }) {
   frame.top = `${100 * viewport.y}%`;
   frame.width = frame.height = `${100 * viewport.size}%`;
   updateStatus(complete ? (registration === 'registered' ? 'GitHubに絵を保存しました' : 'おえかきが完成しました')
-    : connected ? 'スマホと接続中' : 'スマホの接続を待っています');
-  $('next-drawing').hidden = !connected && !complete;
-  $('next-drawing').textContent = complete ? '次のおえかき' : '接続をやり直す';
+    : connected ? 'スマホと接続中'
+      : claimed ? '接続が切れました。別のタブでつなぐときは、QRを作り直してください。'
+        : 'スマホの接続を待っています');
+  $('reset-pairing').hidden = complete;
+  $('next-drawing').hidden = !complete;
   $('save-png').hidden = !complete;
   if (complete) $('save-png').href = image;
   $('choose-monitor-card').hidden = complete || registration === 'restore';
@@ -145,17 +168,19 @@ async function pcAction(action, body) {
 
 installCardPicker([$('choose-monitor-card')], async (card) => (await pcAction('number', { card })).json());
 
-$('next-drawing').addEventListener('click', async () => {
-  $('next-drawing').disabled = true;
-  try {
-    await pcAction('new');
-    if (host) await host.reopen();
-    else location.reload();
-  } catch (error) {
-    updateStatus(error.message);
-    $('next-drawing').disabled = false;
-  }
-});
+for (const [id, action] of [['reset-pairing', 'reset'], ['next-drawing', 'new']]) {
+  const button = $(id);
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    try {
+      await pcAction(action);
+      location.reload();
+    } catch (error) {
+      updateStatus(error.message);
+      button.disabled = false;
+    }
+  });
+}
 
 function setProcessing(value) {
   processing = value;

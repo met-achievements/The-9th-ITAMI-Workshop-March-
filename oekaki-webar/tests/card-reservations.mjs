@@ -154,5 +154,10 @@ test('two stations reserve, switch, expire, and submit cards against competing c
     assert.ok((await cardInventory('key')).used.has('100'));
     assert.equal((await pcNumber('42')).status, 409);
     assert.equal((await phoneNumber('42')).status, 409);
+    assert.equal((await room.staff(session, 'reset')).status, 409);
+    assert.equal((await room.staff(session, 'new')).status, 204);
+    assert.notEqual(room.session, session);
+    assert.equal(room.snapshot('monitor').card, '');
+    assert.equal(room.snapshot('monitor').image, '');
   });
 });

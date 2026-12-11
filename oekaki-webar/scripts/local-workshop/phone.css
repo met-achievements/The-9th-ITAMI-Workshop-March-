@@ -56,6 +56,8 @@ html[data-local-phone] .studio-heading #card-status {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+html[data-local-phone] .studio-heading #card-status.phone-connection-help { white-space: normal; }
+#retry-phone { grid-column: 1 / -1; justify-self: start; padding: 5px 8px; font-size: .8rem; }
 html[data-local-phone][data-phase='studio'] .studio-workbench {
   position: relative;
   display: block;

@@ -8,8 +8,8 @@
     <link rel="stylesheet" href="/style.css">
     <link rel="stylesheet" href="/ui-theme.css">
     <link rel="stylesheet" href="/drawing-time-guide.css">
-    <link rel="stylesheet" href="/_local/monitor.css?v=2">
-    <script type="module" src="/_local/monitor.js?v=3"></script>
+    <link rel="stylesheet" href="/_local/monitor.css?v=3">
+    <script type="module" src="/_local/monitor.js?v=4"></script>
   </head>
   <body data-session="{{session}}" data-monitor-key="{{monitorKey}}" data-has-token="{{hasToken}}">
     <header class="bar monitor-header">
@@ -29,8 +29,23 @@
           <p id="paper-note">スマホで描いた絵がここに映ります。</p>
           <img id="artwork" alt="スマホで描いている絵" hidden>
           <div id="viewport-frame" hidden aria-hidden="true"></div>
+          <div id="join">
+            <h2>スマホで描く</h2>
+            <p id="join-message" role="status">接続用QRを準備しています…</p>
+            <img class="qr" src="/_local/qr?session={{session}}&amp;invite={{invite}}" alt="スマホでお絵かき画面を開くQR" width="200" height="200" hidden>
+            <details id="phone-link-help" hidden>
+              <summary>QRが読めないとき</summary>
+              <label for="phone-link">スマホに送るリンク</label>
+              <input id="phone-link" type="text" value="{{phone}}" readonly>
+              <button id="copy-phone-link" type="button">コピー</button>
+              <p id="copy-phone-status" role="status"></p>
+            </details>
+          </div>
         </div>
         <aside class="monitor-tools" aria-label="スマホのお絵かき操作">
+          <p id="status" class="monitor-connection" role="status">スマホの接続を待っています</p>
+          <button id="reset-pairing" type="button">接続用QRを作り直す</button>
+          <button id="next-drawing" class="primary" type="button" hidden>次のおえかき</button>
           <p id="monitor-card" class="monitor-card" role="status">作品番号 未確定</p>
           <button type="button" id="choose-monitor-card" aria-haspopup="dialog">作品番号を選ぶ</button>
           <p id="number-error" role="status" hidden></p>
@@ -64,18 +79,8 @@
       </section>
       <aside class="pairing" aria-labelledby="pairing-title">
         <h2 id="pairing-title">スマホ接続</h2>
-        <p id="status" role="status">スマホの接続を待っています</p>
         <details class="staff-settings" open>
           <summary>スタッフ用</summary>
-          <h3 id="pair-title">スマホで描く</h3>
-          <div id="join">
-            <img class="qr" src="/_local/qr?session={{session}}" alt="スマホでおえかき画面を開くQR">
-            <p>スマホとPCを同じネットワークにつなぎ、スマホのカメラでQRを読み取ってください。</p>
-            <details>
-              <summary>QRが読めないとき</summary>
-              <a id="phone-link" href="{{phone}}"></a>
-            </details>
-          </div>
           <p id="connected-note" hidden>拡大や移動に合わせて、青い四角が動きます。</p>
           <details class="staff-registration">
             <summary>作品番号とPNG復元</summary>
@@ -97,7 +102,6 @@
           </details>
         </details>
         <a id="save-png" class="monitor-button" download="おえかき.png" hidden>絵をPNGで保存</a>
-        <button id="next-drawing" class="monitor-button" type="button" hidden>次のおえかき</button>
       </aside>
     </main>
     <dialog id="pc-templates" aria-labelledby="pc-template-title">
