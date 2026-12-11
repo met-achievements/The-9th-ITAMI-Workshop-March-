@@ -13,6 +13,7 @@ const published = 'https://met-achievements.github.io/The-9th-ITAMI-Workshop-Mar
 const types = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
@@ -115,7 +116,7 @@ const server = createServer(async (request, response) => {
       if (!isPc || request.headers['x-monitor-key'] !== monitorKey) return respond(response, active ? 403 : 410);
       if (!active) return respond(response, 410);
       const action = route.slice('/_local/'.length);
-      if (!route.startsWith('/_local/') || !['new', 'register', 'import'].includes(action)) return respond(response, 404);
+      if (!route.startsWith('/_local/') || !['new', 'register', 'import', 'control'].includes(action)) return respond(response, 404);
       return reply(response, await room.staff(session, action, action === 'new' ? undefined : await readJson(request)));
     }
     if (request.method !== 'GET') return respond(response, 405);
@@ -145,6 +146,7 @@ const server = createServer(async (request, response) => {
       return subscribe(response, listeners[topic], room.snapshot(topic));
     }
     if (route === '/christmas-game/' && url.searchParams.has('local')) return respond(response, 200, game, types['.html']);
+    if (route === '/vendor/workshop-qrcode.mjs') return respond(response, 200, await readFile(new URL('./vendor/qrcode.mjs', import.meta.url)), types['.mjs']);
     if (route === '/catalog.json' || publishedViewers.has(route) ||
         /^\/assets\/(?:0[1-9]|[1-9]\d|100)\/(?:drawing\.png|marker\.(?:svg|png)|pattern\.patt|\d{2,3}\.glb)$/.test(route)) {
       return await publicWork(route, response, url.search);

@@ -1,3 +1,4 @@
+import { drawingColors } from './drawing-palette.js';
 import {
   slotIds,
   cardInventory,
@@ -34,16 +35,6 @@ const moveTouches = new Map();
 const touchInput = window.matchMedia('(any-pointer: coarse)');
 const localPhone = document.documentElement.hasAttribute('data-local-phone');
 let drag = null, transformControl = null;
-const colors = [
-  ['ink', 'すみ色'],
-  ['coral', 'あか'],
-  ['sun', 'きいろ'],
-  ['leaf', 'みどり'],
-  ['sky', 'みずいろ'],
-  ['violet', 'むらさき'],
-  ['soil', 'ちゃいろ'],
-  ['snow', 'しろ'],
-];
 let color,
   tool = 'pen',
   pointer = null,
@@ -180,6 +171,38 @@ export function observeDrawing({ onRender, onActivity, onViewportChange }) {
   activityObserver = onActivity;
   viewportObserver = onViewportChange;
 }
+
+export const pairedDrawing = {
+  get interacting() { return busy || pointer !== null || Boolean(viewportTouch); },
+  tools() {
+    const channels = /^#[a-f\d]{6}$/i.test(color) ? null : rgbChannels(color);
+    const hex = channels ? '#' + channels.map((channel) => channel.toString(16).padStart(2, '0')).join('') : color;
+    return { color: hex, width: Number($('width').value), templates: composition.items.length, moving: tool === 'move', ink: hasInk };
+  },
+  apply(action, value) {
+    if (action === 'template') return addTemplate(drawingTemplates.find((template) => template.name === value));
+    if (action === 'move') {
+      if (value && !composition.items.length) return false;
+      pickTool(value ? 'move' : 'pen');
+    } else if (action === 'color') {
+      selectColor(value);
+      syncBrushControls();
+    } else if (action === 'width') {
+      $('width').value = value;
+      syncBrushControls();
+    }
+    return true;
+  },
+  snapshot() { return { drawing: composition.snapshot(), nextId: composition.nextId, color, width: $('width').value, tool }; },
+  restore(saved) {
+    composition.restore(saved.drawing);
+    composition.nextId = saved.nextId;
+    color = saved.color;
+    $('width').value = saved.width;
+    pickTool(saved.tool);
+    refresh();
+  },
+};
 
 export function restoreDrawingImage(image) {
   composition.importImage(image);
@@ -359,6 +382,17 @@ function refreshTemplates() {
   $('template-size').value = Math.round(active.scale * 100);
   $('size-value').textContent = `${Math.round(active.scale * 100)}%`;
 }
+function addTemplate(template) {
+  if (!template || busy || pointer !== null || composition.items.length >= templateLimit) return false;
+  remember();
+  const { x, y, size } = drawingViewport.view;
+  const center = [0.5, 0.58, 0.42][composition.items.length] * size;
+  composition.add(template, size < 1 ? { position: [x + center, y + center], scale: Math.min(0.55, size) } : undefined);
+  refresh();
+  drawingActivity();
+  return true;
+}
+
 const templateDialog = $('templates');
 $('choose-template').onclick = () => {
   if (busy || pointer !== null) return;
@@ -375,22 +409,13 @@ for (const template of drawingTemplates) {
   preview.setAttribute('aria-hidden', 'true');
   drawTemplate(preview, template);
   button.append(preview, template.name);
-  button.onclick = () => {
-    if (busy || pointer !== null || composition.items.length >= templateLimit) return;
-    remember();
-    const { x, y, size } = drawingViewport.view;
-    const center = [0.5, 0.58, 0.42][composition.items.length] * size;
-    composition.add(template, size < 1 ? { position: [x + center, y + center], scale: Math.min(0.55, size) } : undefined);
-    templateDialog.close();
-    refresh();
-    drawingActivity();
-  };
+  button.onclick = () => { if (addTemplate(template)) templateDialog.close(); };
   $('template-options').append(button);
 }
 for (const id of ['pen', 'bucket', 'eraser', 'move']) $(id).onclick = () => {
   if (busy || pointer !== null) return;
   pickTool(id);
-  if (id === 'pen' || id === 'eraser') openBrushPicker();
+  if (!localPhone && (id === 'pen' || id === 'eraser')) openBrushPicker();
   else closeBrushPicker();
 };
 window.addEventListener('resize', render);
@@ -430,6 +455,7 @@ for (const [id, property, multiplier] of [['template-angle', 'angle', 1], ['temp
   $(id).onchange = $(id).onblur = () => { transformControl = null; };
 }
 function rgbChannels(paint) {
+  if (/^#[a-f\d]{6}$/i.test(paint)) return paint.slice(1).match(/../g).map((channel) => parseInt(channel, 16));
   return paint.match(/\d+/g).slice(0, 3).map(Number);
 }
 function colorToHsl(paint) {
@@ -477,7 +503,7 @@ $('back-to-palette').onclick = () => {
 };
 for (const slider of colorSliders) slider.oninput = () => updateColorMixer();
 $('use-mixed-color').onclick = () => selectColor(getComputedStyle($('mixed-color')).backgroundColor);
-for (const [name, label] of colors) {
+for (const [name, label] of drawingColors) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'swatch';
@@ -646,7 +672,7 @@ function transformWithTwoFingers() {
   refreshTemplates();
 }
 canvas.parentElement.onpointerdown = (event) => {
-  if (busy || event.button !== 0 || (tool !== 'move' && pointer !== null)) return;
+  if (busy || $('tools').disabled || event.button !== 0 || (tool !== 'move' && pointer !== null)) return;
   event.preventDefault();
   const here = point(event);
   if (tool === 'move') {
@@ -966,7 +992,7 @@ const savedCard = readReceipt();
 retryPendingRounds();
 window.addEventListener('online', retryPendingRounds);
 window.setInterval(retryPendingRounds, 30000);
-if (slotIds.includes(savedCard)) showReceipt(savedCard);
+if (!localPhone && slotIds.includes(savedCard)) showReceipt(savedCard);
 else if (currentToken()) cardStatus('描き始めると、空いているカード番号を確保します。');
 refresh();
 

@@ -362,7 +362,7 @@ function showRoundResult() {
   const position = ownPlacement(entries);
   const personalRank = entries.find(isPlayer)?.rank ?? Infinity;
   byId("round-title").textContent = lastRoundEnd === "return" ? "今回はここまで！"
-    : ready ? "作品ができました！"
+    : ready ? "立体ができました！"
       : generationFailed ? "立体化を確認してください" : "箱がいっぱい！";
   byId("round-score").textContent = `${format.format(score)} 点`;
   const rankBadge = byId("round-top-five");
@@ -404,7 +404,7 @@ function finishGeneration(state = "ready") {
   generationFailed = state === "failed";
   generationProgress.value = DEMO_GENERATION_DURATION;
   generationProgress.hidden = generationFailed;
-  byId("status-title").textContent = ready ? "作品ができました！" : "立体化を確認してください";
+  byId("status-title").textContent = ready ? "立体ができました！" : "立体化を確認してください";
   byId("status-icon").textContent = ready ? "✓" : "!";
   if (inWaitingViewer && (mode === "intro" || mode === "rules")) showWorkInViewer();
   if (mode === "between") {

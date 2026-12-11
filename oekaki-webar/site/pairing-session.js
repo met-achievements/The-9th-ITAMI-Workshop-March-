@@ -1,5 +1,7 @@
 import { cardInventory, prepareUpload, reserveCard, slotIds, submitDrawing, workshopFolder } from './upload.js';
 import { saveEventRounds } from './event-ranking.js';
+import { drawingTemplates } from './drawing-templates.js?v=3';
+import { templateLimit } from './template-composition.js?v=5';
 
 export const messageLimit = 4 * 1024 * 1024 + 4096;
 export const validId = /^[a-f\d]{32}$/;
@@ -16,9 +18,9 @@ export function createWorkshopSession({ token = '', saved, readToken, onToken = 
     return {
       id: key(), writer: null, working: false, reservationTask: null, sourceSha: '',
       state: {
-        image: '', viewport: fullView, connected: false, complete: false, started: false, startedAt: null,
+        image: '', viewport: fullView, connected: false, complete: false, started: false, startedAt: null, workSource: '',
         card: '', registration: '', drawingFile: '', importVersion: 0, recovered: false,
-        numberStatus: '', numberError: '',
+        numberStatus: '', numberError: '', tools: null, control: null, controlError: '',
       },
     };
   }
@@ -149,7 +151,9 @@ export function createWorkshopSession({ token = '', saved, readToken, onToken = 
       return reply(422, session.state.card + '番のGitHubからダウンロードした元のPNGを選んでください。');
     }
     const importVersion = session.state.importVersion + 1;
-    updateState(session, { image: input.image, importVersion, recovered: true }, { image: input.image });
+    const workSource = await drawingSource(bytes);
+    if (drawing !== session || session.state.complete || session.working || session.state.control) return reply(423, 'おえかきの操作が終わってから読み込んでください。');
+    updateState(session, { image: input.image, importVersion, workSource, recovered: true }, { image: input.image });
     return reply(204);
   }
 
@@ -193,10 +197,12 @@ export function createWorkshopSession({ token = '', saved, readToken, onToken = 
         session.working = true;
         try {
           if (!getToken()) throw new Error('PCの「スタッフ用」で、同じ番号のトークン設定をしてください。');
-          const upload = await prepareUpload(new Blob([bytes], { type: 'image/png' }));
+          const workSource = await drawingSource(bytes);
+        const upload = await prepareUpload(new Blob([bytes], { type: 'image/png' }));
           const card = await submitDrawing(getToken(), upload, session.id, session.state.card);
           if (card !== session.state.card) throw new Error('作品番号を確認できませんでした。');
           session.state.registration = 'registered';
+        session.state.workSource = workSource;
           session.state.drawingFile = workshopFolder + 'assets/' + card + '/drawing.png';
         } catch (error) {
           return reply(422, error.message || 'GitHubに絵を保存できませんでした。');
@@ -206,16 +212,41 @@ export function createWorkshopSession({ token = '', saved, readToken, onToken = 
       }
     }
     const changes = { viewport, connected: true, complete: complete === true };
+    const tools = validateTools(update.tools);
+    if (tools) changes.tools = tools;
+    const command = session.state.control;
+    if (command && (complete === true || update.controlResult?.id === command.id)) {
+      changes.control = null;
+      changes.controlError = complete === true ? '' : String(update.controlResult?.error ?? '').slice(0, 240);
+    }
     if (image !== undefined) changes.image = image;
     if (complete === true) {
       changes.registration = session.state.registration;
       changes.drawingFile = session.state.drawingFile;
+      changes.workSource = session.state.workSource;
     }
-    updateState(session, changes);
+    updateState(session, changes, changes.control === null ? {} : undefined);
     if (complete === true) allowRanking(session);
     else reserveNumber(session);
     return complete === true ? reply(200, phoneState(session))
       : reply(204);
+  }
+
+  function queueControl(session, input) {
+    const { connected, complete, control, tools } = session.state;
+    if (!connected || complete || !tools) return reply(409, 'スマホの描画画面を開いてください。');
+    if (control) return reply(423, 'スマホに操作を反映しています。');
+    const { action, value } = input ?? {};
+    const allowed = {
+      template: () => drawingTemplates.some((template) => template.name === value) && tools.templates < templateLimit,
+      move: () => typeof value === 'boolean' && tools.templates > 0,
+      color: () => validColor(value),
+      width: () => validWidth(value),
+      complete: () => tools.ink,
+    };
+    if (!Object.hasOwn(allowed, action) || !allowed[action]()) return reply(400, '今の絵にはこの操作を使えません。');
+    updateState(session, { control: { id: key(), action, value }, controlError: '' }, {});
+    return reply(204);
   }
 
   const listeners = new Set();
@@ -227,8 +258,8 @@ export function createWorkshopSession({ token = '', saved, readToken, onToken = 
   }
 
   function phoneState(session) {
-    const { card, registration, importVersion, numberStatus } = session.state;
-    return { card, registration, importVersion, numberStatus, staffReady: Boolean(getToken()) };
+    const { card, registration, importVersion, numberStatus, control, workSource } = session.state;
+    return { card, registration, importVersion, numberStatus, control, workSource, staffReady: Boolean(getToken()) };
   }
 
   function updateState(session, changes, phoneUpdate) {
@@ -257,7 +288,7 @@ export function createWorkshopSession({ token = '', saved, readToken, onToken = 
     } else {
       drawing.writer = null;
       notify('reset', drawing.id);
-      updateState(drawing, { connected: false });
+      updateState(drawing, { connected: false, control: null, controlError: '' }, {});
     }
     return reply(204);
   }
@@ -289,7 +320,28 @@ export function createWorkshopSession({ token = '', saved, readToken, onToken = 
       if (action === 'register') return registerCard(drawing, input);
       if (action === 'import') return importDrawing(drawing, input);
       if (action === 'new') return nextDrawing();
+      if (action === 'control') return queueControl(drawing, input);
       return reply(404);
     },
   };
+}
+
+async function drawingSource(bytes) {
+  return toHex(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)));
+}
+
+function validColor(value) {
+  return typeof value === 'string' && /^#[a-f\d]{6}$/i.test(value);
+}
+
+function validWidth(value) {
+  return Number.isInteger(value) && value >= 3 && value <= 65;
+}
+
+function validateTools(tools) {
+  if (!tools || !validColor(tools.color) || !validWidth(tools.width) ||
+      !Number.isInteger(tools.templates) || tools.templates < 0 || tools.templates > templateLimit ||
+      typeof tools.moving !== 'boolean' || typeof tools.ink !== 'boolean') return null;
+  const { color, width, templates, moving, ink } = tools;
+  return { color, width, templates, moving, ink };
 }

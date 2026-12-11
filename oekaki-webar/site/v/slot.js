@@ -4,13 +4,8 @@ export function cardNumber(query) {
 }
 export const slot = cardNumber(new URLSearchParams(location.search));
 
-export async function workCatalog() {
-  const response = await fetch('../catalog.json?t=' + Math.floor(Date.now() / 15000), {
-    cache: 'no-store',
-  });
-  if (!response.ok) throw new Error('catalog');
-  return response.json();
-}
+import { workCatalog } from '../work-catalog.js';
+export { workCatalog };
 export async function currentWork() {
   return (await workCatalog())[slot];
 }

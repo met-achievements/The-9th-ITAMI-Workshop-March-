@@ -1,11 +1,11 @@
 const tabKey = 'oekaki-webar:drawing-draft';
 const storeName = 'drawing';
 
-export function openDrawingDraft(newId) {
+export function openDrawingDraft(newId, slot = tabKey) {
   let id;
   try {
-    id = sessionStorage.getItem(tabKey) || newId;
-    sessionStorage.setItem(tabKey, id);
+    id = sessionStorage.getItem(slot) || newId;
+    sessionStorage.setItem(slot, id);
   } catch {
     return null;
   }

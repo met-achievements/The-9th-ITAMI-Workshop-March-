@@ -1,4 +1,5 @@
-import { slot, currentWork, asset } from './slot.js';
+import { slot, currentWork, asset } from './slot.js?v=3';
+import { publishedWorkLink } from '../work-catalog.js';
 import { clearReceipt, readGameDrawing, readRankingRelay, readReceipt } from '../receipt.js?v=5';
 import { personalBests, queueRound, retryPendingRounds, syncEventRounds } from '../event-ranking.js?v=2';
 import { storedToken } from '../upload.js?v=5';
@@ -63,7 +64,14 @@ gameButton.addEventListener('click', openWaitingGame);
 gameDialog.addEventListener('close', () => {
   gameFrame.contentWindow?.postMessage({ type: 'oekaki-wait-game:closed' }, location.origin);
 });
+if (rankingRelay) {
+  markerButton.removeAttribute('aria-haspopup');
+}
 markerButton.addEventListener('click', () => {
+  if (rankingRelay) {
+    location.assign(publishedWorkLink(slot, 'ar'));
+    return;
+  }
   $('card-marker').src = asset('marker.png');
   markerDialog.showModal();
 });

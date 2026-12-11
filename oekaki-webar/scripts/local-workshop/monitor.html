@@ -8,8 +8,8 @@
     <link rel="stylesheet" href="/style.css">
     <link rel="stylesheet" href="/ui-theme.css">
     <link rel="stylesheet" href="/drawing-time-guide.css">
-    <link rel="stylesheet" href="/_local/monitor.css">
-    <script type="module" src="/_local/monitor.js"></script>
+    <link rel="stylesheet" href="/_local/monitor.css?v=2">
+    <script type="module" src="/_local/monitor.js?v=2"></script>
   </head>
   <body data-session="{{session}}" data-monitor-key="{{monitorKey}}" data-has-token="{{hasToken}}">
     <header class="bar monitor-header">
@@ -30,6 +30,34 @@
           <img id="artwork" alt="スマホで描いている絵" hidden>
           <div id="viewport-frame" hidden aria-hidden="true"></div>
         </div>
+        <aside class="monitor-tools" aria-label="スマホのお絵かき操作">
+          <fieldset id="phone-tool-controls" disabled>
+            <legend>スマホのお絵かき</legend>
+            <div class="monitor-tool-buttons">
+              <button type="button" id="pc-template" aria-haspopup="dialog" aria-controls="pc-templates">テンプレートを追加</button>
+              <button type="button" id="pc-move" aria-pressed="false">移動</button>
+            </div>
+            <p id="pc-move-guide" hidden>スマホでテンプレートをドラッグして移動できます。</p>
+            <div class="monitor-color-group">
+              <label for="pc-color">ペンの色</label>
+              <input type="color" id="pc-color" value="#342d2d">
+            </div>
+            <div id="pc-palette" class="monitor-palette" role="group" aria-label="色を選ぶ"></div>
+            <div class="monitor-width-group">
+              <label for="pc-width">ペンの太さ</label><output id="pc-width-value" for="pc-width">17 px</output>
+              <input type="range" id="pc-width" min="3" max="65" value="17">
+            </div>
+            <button type="button" id="pc-finish" class="primary" disabled>完成</button>
+          </fieldset>
+          <p id="pc-tool-status" role="status">スマホの接続を待っています。</p>
+          <section id="pc-work" hidden aria-labelledby="pc-work-title">
+            <h2 id="pc-work-title" role="status">絵を立体にしています</h2>
+            <p id="pc-work-card"></p>
+            <img id="pc-work-qr" alt="立体作品を開くQRコード" hidden>
+            <p id="pc-work-guide" hidden>スマホの「カードにかざす」から、このQRを映してください。</p>
+            <a id="pc-work-link" class="button" hidden>作品を見る</a>
+          </section>
+        </aside>
       </section>
       <aside class="pairing" aria-labelledby="pairing-title">
         <h2 id="pairing-title">スマホ接続</h2>
@@ -71,5 +99,12 @@
         <button id="next-drawing" class="monitor-button" type="button" hidden>次のおえかき</button>
       </aside>
     </main>
+    <dialog id="pc-templates" aria-labelledby="pc-template-title">
+      <div class="monitor-dialog-heading">
+        <h2 id="pc-template-title">テンプレートを追加</h2>
+        <button type="button" id="pc-close-templates">閉じる</button>
+      </div>
+      <div id="pc-template-options"></div>
+    </dialog>
   </body>
 </html>

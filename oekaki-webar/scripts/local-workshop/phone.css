@@ -1,67 +1,116 @@
-html[data-local-phone] .bar { padding: 8px 14px; min-height: 0; }
-html[data-local-phone] .bar .brand-logo { width: 148px; }
+html[data-local-phone] .bar { padding: 5px 12px; min-height: 0; }
+html[data-local-phone] .bar .brand-logo { width: 112px; height: auto; }
 html[data-local-phone] .bar nav,
 html[data-local-phone] :is(#show-instructions, #drawing-time-guide, #drawing-time-note) { display: none; }
-html[data-local-phone] .wrap { width: min(100%, 620px); padding: 12px 8px 20px; }
-html[data-local-phone][data-surface='studio'] #studio { display: block; }
-html[data-local-phone][data-surface='studio'] #studio[hidden] { display: none; }
-html[data-local-phone][data-surface='studio'] .studio-heading { margin: 0 6px 8px; }
-.local-card-number { color: var(--accent); font-size: .9rem; font-weight: 750; }
-html[data-local-phone][data-surface='studio'] .studio-workbench {
-  display: block;
+html[data-local-phone] .wrap { width: min(100%, 620px); }
+.local-card-number { color: var(--accent); font-size: .8rem; font-weight: 750; white-space: nowrap; }
+
+html[data-local-phone][data-phase='studio'],
+html[data-local-phone][data-phase='studio'] body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
 }
-html[data-local-phone][data-surface='studio'] .studio-workbench > .canvas-frame {
-  display: block;
-  padding: 8px;
-  border-radius: 14px;
+html[data-local-phone][data-phase='studio'] body {
+  height: 100vh;
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
 }
-html[data-local-phone][data-surface='studio'] .canvas-guide { display: none; }
-html[data-local-phone][data-surface='studio'] .drawing-stage {
-  display: block;
+html[data-local-phone][data-phase='studio'] .wrap {
+  width: 100%;
+  max-width: 760px;
+  height: 100%;
+  min-height: 0;
+  margin: 0 auto;
+  padding: 4px max(6px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+  box-sizing: border-box;
+}
+html[data-local-phone][data-phase='studio'] #studio {
+  height: 100%;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 4px;
+}
+html[data-local-phone] #studio[hidden] { display: none; }
+html[data-local-phone] #studio :is(.studio-actions, .studio-width, .template-controls, .canvas-guide, #gesture-guide, #feedback, #move, #open-color) {
+  display: none !important;
+}
+html[data-local-phone][data-phase='studio'] .studio-heading {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  margin: 0 4px;
+}
+html[data-local-phone] .studio-heading h1 { font-size: .95rem; }
+html[data-local-phone] .studio-heading #card-status {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin: 0;
+  font-size: .73rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html[data-local-phone][data-phase='studio'] .studio-workbench {
+  display: grid;
+  height: 100%;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+html[data-local-phone][data-phase='studio'] .studio-workbench > .canvas-frame {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+  padding: 5px;
+  border-radius: 12px;
+}
+html[data-local-phone][data-phase='studio'] .drawing-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 4px;
+  min-height: 0;
   margin: 0;
   container-type: normal;
 }
-.local-zoom {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-  padding: 0 0 8px;
+.local-paper-slot {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  container-type: size;
 }
-.local-zoom button { border-radius: 9px; min-width: 44px; padding: 0 7px; font-size: .82rem; }
-.local-zoom output { text-align: center; min-width: 3ch; font-variant-numeric: tabular-nums; font-size: .8rem; }
-#pan-guide { font-size: .8rem; color: var(--muted); }
-html[data-local-phone][data-surface='studio'] .drawing-stage .paper {
-  width: 100%;
+html[data-local-phone][data-phase='studio'] .drawing-stage .paper {
+  width: min(100%, 100cqh);
   max-width: none;
+  flex: none;
+  margin: 0;
   border: 0;
   border-radius: 6px;
 }
-html[data-local-phone][data-surface='studio'] .studio-tool-rail {
-  margin-top: 6px;
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 2px;
-  padding: 2px;
-  border-radius: 9px;
+.local-zoom {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
 }
-html[data-local-phone][data-surface='studio'] .studio-tool-rail button {
-  min-height: 48px;
+.local-zoom button { min-height: 40px; min-width: 44px; padding: 0 5px; font-size: .8rem; }
+.local-zoom output { min-width: 4ch; text-align: center; font-variant-numeric: tabular-nums; font-size: .8rem; }
+#pan-guide { margin-left: 3px; font-size: .74rem; color: var(--muted); }
+html[data-local-phone][data-phase='studio'] .studio-tool-rail {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px;
+  padding: 2px;
+  margin: 0;
+  border-radius: 8px;
+}
+html[data-local-phone] .studio-tool-rail button {
+  min-height: 44px;
   padding: 2px 0;
   font-size: .72rem;
-}
-html[data-local-phone][data-surface='studio'] .studio-actions {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-  margin: 10px 0 0;
-  min-width: 0;
-  gap: 10px;
-}
-html[data-local-phone][data-surface='studio'] .studio-actions > :is(#choose-template, .finish) { grid-area: auto; }
-html[data-local-phone][data-surface='studio'] .studio-workbench > .template-controls {
-  margin-top: 8px;
 }
 #local-finished-image {
   display: block;
@@ -72,4 +121,20 @@ html[data-local-phone][data-surface='studio'] .studio-workbench > .template-cont
   background: white;
   border: 1px solid var(--line);
   border-radius: 6px;
+}
+@media (max-width: 370px) {
+  #pan-guide { display: none; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  html[data-local-phone] .bar .brand-logo { width: 86px; }
+  html[data-local-phone][data-phase='studio'] .drawing-stage {
+    grid-template-columns: minmax(0, 1fr) 110px;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  html[data-local-phone][data-phase='studio'] .studio-tool-rail {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: center;
+  }
 }

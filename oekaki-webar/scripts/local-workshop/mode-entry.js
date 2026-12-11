@@ -38,7 +38,7 @@ openPairedMonitor.addEventListener('click', (event) => {
 async function startHostedPairing() {
   if (host) return;
   try {
-    const { createHost } = await import('../pairing-host.js');
+    const { createHost } = await import('../pairing-host.js?v=2');
     if (!host) host = createHost({ qr, status, openPairedMonitor, openMonitor });
   } catch {
     status.textContent = '接続を準備できませんでした。端末設定を開き直してください。';

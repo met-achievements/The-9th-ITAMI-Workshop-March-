@@ -1,4 +1,9 @@
 import { createDrawingTimeGuide } from '../drawing-time-guide.js';
+import { drawTemplate, drawingTemplates } from '../drawing-templates.js?v=3';
+import { drawingColors } from '../drawing-palette.js';
+import { publishedWorkLink, watchWorkshopWork } from '../work-catalog.js';
+import qrcode from '../vendor/workshop-qrcode.mjs';
+import { templateLimit } from '../template-composition.js?v=5';
 
 const $ = (id) => document.getElementById(id);
 const host = document.body.hasAttribute('data-published-monitor') ? (window.parent === window ? null : window.parent.workshopPairing) : undefined;
@@ -117,9 +122,14 @@ function render({ data }) {
   }
   $('github-card').hidden = !drawingFile || !['restore', 'registered'].includes(registration);
   $('import-png').disabled = complete || processing || registration !== 'restore';
+  renderControls();
+  renderWork();
 }
 events.addEventListener('message', render);
-window.addEventListener('pagehide', () => events.removeEventListener('message', render), { once: true });
+window.addEventListener('pagehide', () => {
+  events.removeEventListener('message', render);
+  stopWorkWatch?.();
+}, { once: true });
 events.addEventListener('error', () => updateStatus('PCの表示を再接続しています'));
 
 async function pcAction(action, body) {
@@ -211,3 +221,118 @@ $('import-png').addEventListener('change', async () => {
     setProcessing(false);
   }
 });
+
+const pcTools = $('phone-tool-controls');
+const templateDialog = $('pc-templates');
+const widthControl = $('pc-width');
+let sendingControl = false;
+let localControlError = '';
+let watchingWork = '';
+let stopWorkWatch;
+
+function renderControls() {
+  const { tools, connected, complete, control, controlError } = state;
+  pcTools.hidden = Boolean(complete && state.card);
+  $('pc-tool-status').hidden = pcTools.hidden;
+  pcTools.disabled = !connected || !tools || complete || sendingControl || Boolean(control);
+  if (tools) {
+    $('pc-template').disabled = tools.templates >= templateLimit;
+    $('pc-template').textContent = 'テンプレートを追加（' + tools.templates + ' / ' + templateLimit + '）';
+    $('pc-move').disabled = !tools.templates;
+    $('pc-move').setAttribute('aria-pressed', tools.moving);
+    $('pc-move-guide').hidden = !tools.moving || complete;
+    $('pc-color').value = tools.color;
+    if (document.activeElement !== widthControl || pcTools.disabled) {
+      widthControl.value = tools.width;
+      showWidth();
+    }
+    $('pc-finish').disabled = !tools.ink;
+    for (const swatch of $('pc-palette').children) swatch.setAttribute('aria-pressed', swatch.dataset.paint === tools.color);
+  }
+  const message = complete ? '絵が完成しました。' : localControlError || controlError ||
+    (control?.action === 'complete' ? 'スマホの絵を保存しています…'
+      : control || sendingControl ? 'スマホに反映しています…'
+        : !connected ? 'スマホの接続を待っています。'
+          : !tools ? 'スマホの描画ページを再読み込みしてください。' : '');
+  if ($('pc-tool-status').textContent !== message) $('pc-tool-status').textContent = message;
+}
+
+async function sendControl(action, value) {
+  if (pcTools.disabled) return;
+  localControlError = '';
+  sendingControl = true;
+  renderControls();
+  try { await pcAction('control', { action, value }); }
+  catch (error) { localControlError = error.message; }
+  finally {
+    sendingControl = false;
+    renderControls();
+  }
+}
+
+function showWidth() { $('pc-width-value').value = widthControl.value + ' px'; }
+$('pc-template').onclick = () => templateDialog.showModal();
+$('pc-close-templates').onclick = () => templateDialog.close();
+$('pc-move').onclick = () => sendControl('move', !state.tools.moving);
+$('pc-color').onchange = (event) => sendControl('color', event.target.value);
+widthControl.oninput = showWidth;
+widthControl.onchange = () => sendControl('width', widthControl.valueAsNumber);
+$('pc-finish').onclick = () => sendControl('complete');
+
+for (const template of drawingTemplates) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  const thumbnail = document.createElement('canvas');
+  thumbnail.width = thumbnail.height = 120;
+  thumbnail.setAttribute('aria-hidden', 'true');
+  drawTemplate(thumbnail, template);
+  button.append(thumbnail, template.name);
+  button.onclick = () => {
+    templateDialog.close();
+    sendControl('template', template.name);
+  };
+  $('pc-template-options').append(button);
+}
+
+for (const [name, label] of drawingColors) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'swatch';
+  button.dataset.name = name;
+  button.setAttribute('aria-label', label);
+  button.title = label;
+  $('pc-palette').append(button);
+  const channels = getComputedStyle(button).backgroundColor.match(/\d+/g).slice(0, 3).map(Number);
+  button.dataset.paint = '#' + channels.map((channel) => channel.toString(16).padStart(2, '0')).join('');
+  button.onclick = () => sendControl('color', button.dataset.paint);
+}
+
+function renderWork() {
+  const { card, complete, registration, workSource } = state;
+  const accepted = complete && card && ['registered', 'restore'].includes(registration);
+  $('pc-work').hidden = !accepted;
+  const work = accepted ? card + ':' + (workSource || '') : '';
+  if (watchingWork === work) return;
+  watchingWork = work;
+  stopWorkWatch?.();
+  if (!accepted) return;
+  const title = $('pc-work-title');
+  const link = $('pc-work-link');
+  const qr = $('pc-work-qr');
+  const guide = $('pc-work-guide');
+  title.textContent = '絵を立体にしています';
+  $('pc-work-card').textContent = card + '番';
+  qr.hidden = guide.hidden = link.hidden = true;
+  stopWorkWatch = watchWorkshopWork(card, workSource, (state) => {
+    const ready = state === 'ready';
+    title.textContent = ready ? '立体ができました！' : state === 'failed' ? '立体化の確認が必要です' : '絵を立体にしています';
+    if (ready) {
+      link.href = publishedWorkLink(card);
+      const code = qrcode(0, 'M');
+      code.addData(link.href);
+      code.make();
+      qr.src = 'data:image/svg+xml,' + encodeURIComponent(code.createSvgTag(5, 20));
+    }
+    qr.hidden = guide.hidden = link.hidden = !ready;
+  });
+}

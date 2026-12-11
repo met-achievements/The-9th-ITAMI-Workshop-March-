@@ -12,11 +12,11 @@ test('the Pages build exposes the same settings and phone drawing entry points',
   const published = workshopPages(source, monitor, true);
   const local = workshopPages(source, monitor);
   assert.match(published.ordinaryStudio, /id="local-pair-qr"/);
-  assert.match(published.ordinaryStudio, /href="\.\/pairing-monitor\.html"/);
+  assert.match(published.ordinaryStudio, /href="\.\/pairing-monitor\.html\?v=\d+"/);
   assert.match(published.ordinaryStudio, /wss:\/\/0\.peerjs\.com/);
-  assert.match(published.studio, /src="\.\/pairing\/phone\.js"/);
+  assert.match(published.studio, /src="\.\/pairing\/phone\.js\?v=\d+"/);
   assert.match(published.monitor, /id="drawing-time-guide"/);
-  assert.match(local.studio, /src="\/_local\/phone\.js"/);
+  assert.match(local.studio, /src="\/_local\/phone\.js\?v=\d+"/);
   assert.doesNotMatch(local.ordinaryStudio, /0\.peerjs\.com/);
 });
 
@@ -45,4 +45,29 @@ test('pairing follows one writer through reconnect, preserves the view and requi
     ...update, complete: true, image: 'data:image/png;base64,iVBORw0KGgo=',
   })).status, 422);
   assert.equal(resumed.snapshot('monitor').complete, false);
+});
+
+test('PC operations are delivered once and require a phone acknowledgement', async () => {
+  const room = createWorkshopSession();
+  const writer = key();
+  const session = room.session;
+  const input = {
+    writer, viewport: { x: 0, y: 0, size: 1 },
+    tools: { color: '#342d2d', width: 17, templates: 1, moving: false, ink: true },
+  };
+  assert.equal((await room.staff(session, 'control', { action: 'width', value: 28 })).status, 409);
+  await room.phone(session, 'connect', writer);
+  await room.phone(session, 'update', writer, input);
+  assert.equal((await room.staff(session, 'control', { action: 'width', value: 200 })).status, 400);
+  assert.equal((await room.staff(session, 'control', { action: 'width', value: 28 })).status, 204);
+  const command = room.snapshot('phone').control;
+  assert.equal(command.action, 'width');
+  assert.equal((await room.staff(session, 'control', { action: 'complete' })).status, 423);
+  await room.phone(session, 'update', writer, { ...input, controlResult: { id: key() } });
+  assert.equal(room.snapshot('phone').control.id, command.id);
+  await room.phone(session, 'update', writer, {
+    ...input, tools: { ...input.tools, width: 28 }, controlResult: { id: command.id },
+  });
+  assert.equal(room.snapshot('phone').control, null);
+  assert.equal(room.snapshot('monitor').tools.width, 28);
 });

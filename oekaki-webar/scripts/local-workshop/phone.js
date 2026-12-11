@@ -1,6 +1,8 @@
-import { drawingViewport, observeDrawing, restoreDrawingImage } from '../studio.js';
+import { drawingViewport, observeDrawing, pairedDrawing, restoreDrawingImage } from '../studio.js?v=30';
+import { openDrawingDraft } from '../drawing-draft.js?v=2';
 import { showWorkshopPhase } from '../studio-flow.js?v=1';
 import { saveReceipt, saveRankingRelay } from '../receipt.js?v=5';
+import { publishedWorkLink, watchWorkshopWork } from '../work-catalog.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('sheet');
@@ -18,6 +20,7 @@ if (!writer) {
     byte.toString(16).padStart(2, '0')).join('');
   try { sessionStorage.setItem(storageKey + ':writer', writer); } catch { /* Storage is optional. */ }
 }
+const layerDraft = openDrawingDraft(storageKey + ':' + writer, storageKey + ':layers');
 const remote = published ? (await import('../pairing-transport.js')).createRemote({ peerId, session, secret, writer }) : null;
 const endpoint = `/_local/state?session=${encodeURIComponent(session)}`;
 let dirty = false;
@@ -29,13 +32,36 @@ let connecting = true;
 let completionImage = '';
 let card = '';
 let registration = '';
+let workSource = '';
+let stopWorkWatch;
 let staffReady = false;
 let drawingStarted = false;
 let importVersion = 0;
 let pendingImport = 0;
 let controls;
+let pendingControl;
+let lastControl;
+let layerTimer;
 
-paper.insertAdjacentHTML('beforebegin', `
+function saveLayers() {
+  if (connecting || stopped) return;
+  clearTimeout(layerTimer);
+  return layerDraft?.save({ ...pairedDrawing.snapshot(), importVersion, lastControl });
+}
+
+function saveLayersSoon() {
+  clearTimeout(layerTimer);
+  if (!connecting && !stopped) layerTimer = setTimeout(saveLayers, 420);
+}
+
+const paperSlot = document.createElement('div');
+paperSlot.className = 'local-paper-slot';
+paper.before(paperSlot);
+paperSlot.append(paper);
+for (const id of ['pen', 'eraser']) {
+  for (const attribute of ['aria-haspopup', 'aria-controls', 'aria-expanded']) $(id).removeAttribute(attribute);
+}
+paperSlot.insertAdjacentHTML('beforebegin', `
   <div class="local-zoom" aria-label="絵の表示範囲">
     <button type="button" id="zoom-out" aria-label="縮小">−</button>
     <output id="local-zoom-value" aria-label="拡大率">100%</output>
@@ -49,13 +75,14 @@ $('send').textContent = '完成';
 $('send').nextElementSibling.textContent = '作品番号で受け付けて、立体づくりを始めます。';
 $('receipt').innerHTML = `
   <div id="local-result">
-    <h1 tabindex="-1">絵が完成しました</h1>
+    <h1 id="local-result-title" tabindex="-1" aria-live="polite">絵が完成しました</h1>
     <p id="local-result-card" class="local-card-number" hidden></p>
     <p id="local-result-note" hidden>この絵はPNGで保存できます。作品番号の受付は行われていません。</p>
     <img id="local-finished-image" alt="完成したおえかき">
     <div class="actions">
       <a id="local-play" class="button primary" hidden>クリスマス工房で遊ぶ</a>
       <a id="local-work" class="button" hidden>作品を開く</a>
+      <a id="local-scan" class="button primary" hidden>カードにかざす</a>
       <a id="local-download" class="button" download="おえかき.png">絵をPNGで保存</a>
     </div>
   </div>
@@ -74,7 +101,7 @@ function schedule(delay = 70) {
 function storeDraft(image, complete = false) {
   try {
     sessionStorage.setItem(storageKey + ':draft', JSON.stringify({
-      image, viewport: view, complete, card, registration, importVersion, started: drawingStarted,
+      image, viewport: view, complete, card, registration, workSource, importVersion, started: drawingStarted,
     }));
   } catch { /* The PC can still restore the last synchronized image. */ }
 }
@@ -82,6 +109,7 @@ function storeDraft(image, complete = false) {
 function showCard(state) {
   card = state.card || '';
   registration = state.registration || '';
+  workSource = state.workSource || workSource;
   staffReady = state.staffReady ?? staffReady;
   $('local-card').textContent = card ? '作品番号 ' + card + '番'
     : state.numberStatus === 'pending' ? '作品番号を確認中'
@@ -96,6 +124,8 @@ function showCompleted(image, preview) {
   completionImage = image;
   stopped = true;
   controls?.close();
+  clearTimeout(layerTimer);
+  layerDraft?.clear();
   storeDraft(image, true);
   const finished = $('local-finished-image');
   finished.src = image;
@@ -109,6 +139,15 @@ function showCompleted(image, preview) {
     $('local-work').href = work;
     $('local-play').href = work + '&play=1';
     $('local-work').hidden = $('local-play').hidden = false;
+    $('local-scan').href = publishedWorkLink(number, 'ar');
+    stopWorkWatch = watchWorkshopWork(number, workSource, (state) => {
+      const ready = state === 'ready';
+      $('local-result-title').textContent = ready ? '立体ができました！' : state === 'failed' ? '立体化の確認が必要です' : '絵が完成しました';
+      $('local-scan').hidden = !ready;
+      $('local-play').hidden = state === 'failed' || ready;
+      $('local-result-note').textContent = ready ? 'カメラでPCのQRコードか作品カードを映してください。' : '作品番号をスタッフに伝えてください。';
+      $('local-result-note').hidden = state !== 'ready' && state !== 'failed';
+    });
   } else {
     $('local-result').querySelector('h1').textContent = '絵をPNGで保存できます';
     $('local-result-note').hidden = false;
@@ -135,6 +174,10 @@ async function loadImage(source) {
 async function updateControls({ data }) {
   const state = JSON.parse(data);
   showCard(state);
+  if ('control' in state) {
+    pendingControl = state.control;
+    if (pendingControl && pendingControl.id !== lastControl?.id) schedule(0);
+  }
   const version = state.importVersion;
   if (version <= pendingImport || !state.image) return;
   pendingImport = version;
@@ -175,9 +218,15 @@ async function connect() {
       return;
     }
     importVersion = pendingImport = state.importVersion ?? 0;
+    pendingControl = state.control;
+    const editable = await layerDraft?.read();
     const saved = draft && (draft.importVersion ?? 0) === importVersion ? draft : state;
     drawingStarted = Boolean(state.started || saved.started);
-    if (saved.image) {
+    if (editable?.drawing && editable.importVersion === importVersion) {
+      pairedDrawing.restore(editable);
+      lastControl = editable.lastControl;
+      if (state.registration !== 'restore') drawingStarted ||= pairedDrawing.tools().ink;
+    } else if (saved.image) {
       const hasInk = restoreDrawingImage(await loadImage(saved.image));
       if (state.registration !== 'restore') drawingStarted ||= hasInk;
     }
@@ -208,7 +257,20 @@ function previewImage() {
 async function publish() {
   timer = undefined;
   if (stopped || pendingImport !== importVersion) return;
+  if (pendingControl && pendingControl.id !== lastControl?.id && !completionImage && pairedDrawing.interacting) {
+    schedule();
+    return;
+  }
   sending = true;
+  const command = pendingControl;
+  if (command && command.id !== lastControl?.id && !completionImage) {
+    if (command.action === 'complete' && pairedDrawing.tools().ink) beginCompletion();
+    else {
+      const applied = command.action !== 'complete' && pairedDrawing.apply(command.action, command.value);
+      lastControl = { id: command.id, error: applied ? '' : 'スマホの絵にこの操作を適用できませんでした。' };
+      await saveLayers();
+    }
+  }
   const capture = dirty;
   const finalImage = completionImage;
   const baseVersion = importVersion;
@@ -217,7 +279,10 @@ async function publish() {
   let nextDelay = 70;
   try {
     const image = finalImage || (capture ? await previewImage() : undefined);
-    const update = { writer, viewport: view, image, complete: Boolean(finalImage), importVersion: baseVersion, started };
+    const update = {
+      writer, viewport: view, image, complete: Boolean(finalImage), importVersion: baseVersion, started,
+      tools: pairedDrawing.tools(), controlResult: lastControl,
+    };
     const response = remote ? await remote.request('update', update) : await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -228,14 +293,22 @@ async function publish() {
       return;
     }
     if (response.status === 412) {
-      if (finalImage && completionImage === finalImage) completionImage = '';
+      if (finalImage && completionImage === finalImage) {
+        completionImage = '';
+        if (command?.action === 'complete') lastControl = { id: command.id, error: 'PCで読み込んだ絵を確認してから、もう一度完成を押してください。' };
+        moved = true;
+      }
       if (pendingImport === importVersion) $('tools').disabled = false;
       return;
     }
     if (finalImage && [400, 413, 422, 423].includes(response.status)) {
       completionImage = '';
       $('tools').disabled = false;
-      status(await response.text());
+      const error = await response.text() || '絵を保存できませんでした。もう一度お試しください。';
+      if (command?.action === 'complete') lastControl = { id: command.id, error };
+      moved = true;
+      await saveLayers();
+      status(error);
       return;
     }
     if (!response.ok) throw new Error();
@@ -251,24 +324,25 @@ async function publish() {
     status('再接続中。絵はスマホに残っています。');
   } finally {
     sending = false;
-    if (dirty || moved || completionImage) schedule(nextDelay);
+    if (dirty || moved || completionImage || (pendingControl && pendingControl.id !== lastControl?.id)) schedule(nextDelay);
   }
 }
 
 $('zoom-out').onclick = () => zoom(1 / 1.45);
 $('zoom-in').onclick = () => zoom(1.45);
 $('zoom-fit').onclick = () => setView(0, 0, 1);
-$('send').onclick = () => {
+function beginCompletion() {
   if (stopped || completionImage) return;
   completionImage = canvas.toDataURL('image/png');
   $('tools').disabled = true;
   status(registration === 'reserve' ? '同じ作品番号でGitHubに絵を保存しています…' : '絵をPCに送っています…');
   schedule(0);
-};
+}
 
 observeDrawing({
   onRender() {
     dirty = true;
+    saveLayersSoon();
     schedule();
   },
   onActivity() {
@@ -285,7 +359,10 @@ observeDrawing({
     schedule();
   },
 });
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveLayers(); });
 window.addEventListener('pagehide', () => {
+  stopWorkWatch?.();
+  saveLayers();
   if (!connecting && !stopped) storeDraft(canvas.toDataURL('image/png'));
 });
 $('tools').disabled = true;
@@ -293,3 +370,4 @@ status('ノートPCに接続しています…');
 showWorkshopPhase('studio', { focus: false });
 if (published && !/^(?:[a-f\d]{32}\.){2}[a-f\d]{32}$/.test(location.hash.slice(1))) stopOnClosedRoom(410);
 else connect();
+window.addEventListener('pageshow', (event) => { if (event.persisted && stopped && completionImage) showCompleted(completionImage, canvas); });
