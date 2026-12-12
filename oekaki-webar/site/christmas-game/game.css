@@ -273,9 +273,25 @@ dialog::backdrop { background: #193b35ad; }
 [data-marche] .marche-welcome .welcome-copy .marche-event { margin: 0 0 .4rem; font-size: .875rem; font-weight: 750; }
 [data-marche] .marche-welcome .button { min-height: 3.25rem; font-size: 1rem; }
 [data-marche] .session-clock strong { font-size: clamp(1.55rem, 5.5vw, 2.25rem); }
-[data-marche] .session-clock[data-ending="true"] strong { color: var(--berry-dark); }
+[data-marche] .session-clock[data-ending] strong { color: #9c2844; }
 [data-marche] .game-panel { grid-template-areas: "hud hud" "sidebar board"; }
 [data-marche] #round-reason { font-weight: 750; }
+
+#marche-settings { width: min(calc(100% - 1.5rem), 25rem); padding: clamp(1rem, 4vw, 1.5rem); }
+#marche-time-form { display: grid; gap: .65rem; }
+#marche-time-form h2 { margin-bottom: .15rem; font-size: 1.4rem; }
+#marche-time-form label { font-weight: 750; }
+#marche-duration-seconds {
+  width: 100%;
+  min-height: 2.85rem;
+  padding: .45rem .7rem;
+  border: 1px solid var(--line);
+  border-radius: .65rem;
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+#marche-settings-hint { color: var(--muted); font-size: .875rem; }
+.marche-settings-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .45rem; margin-top: .45rem; }
 
 @media (max-width: 680px) {
   [data-marche] .game-panel {
@@ -286,4 +302,8 @@ dialog::backdrop { background: #193b35ad; }
   }
   [data-marche] .play-sidebar { contain: none; grid-template-rows: auto; }
   [data-marche] .score-main { grid-template-columns: auto 1fr; align-items: center; column-gap: .75rem; }
+}
+
+@media (max-width: 420px) {
+  [data-marche][data-surface="game"] .game-brand-logo { width: 36vw; height: auto; }
 }

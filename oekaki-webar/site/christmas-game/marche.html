@@ -5,21 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f0f0ff">
   <title>クリスマス工房｜第9回マルシェ</title>
-  <link rel="stylesheet" href="game.css?v=3">
+  <link rel="stylesheet" href="game.css?v=4">
   <link rel="stylesheet" href="../ui-theme.css?v=2">
   <link rel="icon" type="image/png" href="../branding/christmas-workshop-mark-v1.png">
   <script src="vendor/matter.min.js" defer></script>
   <script src="decorations.js?v=4" defer></script>
   <script src="tutorial.js?v=4" defer></script>
-  <script type="module" src="game.js?v=8"></script>
+  <script type="module" src="game.js?v=9"></script>
 </head>
 <body>
   <header class="site-header">
     <div class="header-inner">
       <span class="brand"><img class="game-brand-logo" src="../branding/christmas-workshop-logo-v2.png" width="216" height="72" alt="クリスマス工房"></span>
-      <div id="marche-clock" class="session-clock" role="timer" aria-labelledby="clock-label" hidden>
-        <span id="clock-label">のこり時間</span>
-        <strong id="time-remaining">1:00</strong>
+      <div class="header-actions">
+        <div id="marche-clock" class="session-clock" role="timer" aria-labelledby="clock-label">
+          <span id="clock-label">のこり時間</span>
+          <strong id="time-remaining">1:00</strong>
+        </div>
+        <button id="marche-open-settings" class="button header-button" type="button" aria-haspopup="dialog">設定</button>
       </div>
     </div>
   </header>
@@ -28,7 +31,7 @@
       <div class="setup-card marche-welcome">
         <canvas id="welcome-art" width="880" height="430" class="welcome-art" aria-hidden="true"></canvas>
         <div class="welcome-copy">
-          <p class="marche-event">第9回マルシェ · ひとり1分</p>
+          <p class="marche-event">第9回マルシェ · ひとり<span id="marche-turn-duration">1分</span></p>
           <h1 id="welcome-title">ツリーを作ろう！</h1>
           <p>タップでかざりを落として、同じかざりをくっつけよう。</p>
         </div>
@@ -67,5 +70,17 @@
       </div>
     </section>
   </main>
+  <dialog id="marche-settings" aria-labelledby="marche-settings-title">
+    <form id="marche-time-form" method="dialog">
+      <h2 id="marche-settings-title">時間の設定</h2>
+      <label for="marche-duration-seconds">1回の時間（秒）</label>
+      <input id="marche-duration-seconds" type="number" inputmode="numeric" min="1" max="3600" step="1" value="60" aria-describedby="marche-settings-hint" required autofocus>
+      <p id="marche-settings-hint">60秒で1分です。プレイ中は、すでに遊んだ時間を引いた残り時間になります。</p>
+      <div class="marche-settings-actions">
+        <button id="marche-cancel-settings" class="button secondary" type="button">キャンセル</button>
+        <button class="button primary" type="submit">変更する</button>
+      </div>
+    </form>
+  </dialog>
 </body>
 </html>

@@ -11,7 +11,7 @@ const STEP = 1 / 120;
 const ROUND_COUNTDOWN_SECONDS = 3;
 const ROUND_START_BANNER_DURATION = 650;
 const ROUND_START_DURATION = ROUND_COUNTDOWN_SECONDS * 1000 + ROUND_START_BANNER_DURATION;
-const MARCHE_ROUND_DURATION = 60_000;
+const DEFAULT_MARCHE_ROUND_DURATION = 60_000;
 const DEMO_GENERATION_DURATION = 180;
 const TREE_BONUS = 100;
 const PLAY_RANKING_LIMIT = 5;
@@ -56,6 +56,7 @@ const roundStartCue = byId("round-start");
 const roundStartLabel = byId("round-start-label");
 const marcheClock = byId("marche-clock");
 const timeRemaining = byId("time-remaining");
+const marcheSettings = byId("marche-settings");
 const generationProgress = byId("progress");
 const reduceMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
 const leaderboard = byId("leaderboard");
@@ -79,6 +80,7 @@ let name = "";
 let mode = "intro";
 let generationCompletesAt = 0;
 let roundStartsAt = 0;
+let marcheRoundDuration = DEFAULT_MARCHE_ROUND_DURATION;
 let ready = false;
 let generationFailed = false;
 let bodies = [];
@@ -335,12 +337,18 @@ function setRoundStartLabel(secondsLeft) {
   roundStartCue.setAttribute("data-counting", String(counting));
 }
 
-function updateMarcheClock(millisecondsLeft) {
+function formatMarcheDuration() {
+  const seconds = marcheRoundDuration / 1000;
+  const minutes = Math.floor(seconds / 60);
+  const remainder = seconds % 60;
+  return `${minutes ? `${minutes}分` : ""}${remainder ? `${remainder}秒` : ""}`;
+}
+
+function updateMarcheClock(millisecondsLeft, playing = false) {
   const secondsLeft = Math.max(0, Math.ceil(millisecondsLeft / 1000));
   const label = `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, "0")}`;
-  if (timeRemaining.textContent === label) return;
-  timeRemaining.textContent = label;
-  marcheClock.dataset.ending = String(secondsLeft <= 10);
+  if (timeRemaining.textContent !== label) timeRemaining.textContent = label;
+  marcheClock.toggleAttribute("data-ending", playing && secondsLeft <= 10);
 }
 
 function startRound(now = performance.now()) {
@@ -364,8 +372,7 @@ function startRound(now = performance.now()) {
   clearScoreFeedback();
   updateScore();
   if (marcheClock) {
-    updateMarcheClock(MARCHE_ROUND_DURATION);
-    marcheClock.hidden = false;
+    updateMarcheClock(marcheRoundDuration);
   } else {
     renderPlayRanking();
   }
@@ -401,8 +408,7 @@ function endRound(reason = "overflow") {
   effects = [];
   clearScoreFeedback();
   if (marcheClock) {
-    marcheClock.hidden = reason !== "time";
-    byId("round-reason").textContent = reason === "time" ? "1分たったよ！" : "箱がいっぱい！";
+    byId("round-reason").textContent = reason === "time" ? `${formatMarcheDuration()}たったよ！` : "箱がいっぱい！";
     byId("round-score").textContent = `${format.format(score)} 点`;
     byId("round-result").hidden = false;
     byId("game-overlay").hidden = false;
@@ -460,8 +466,8 @@ function updateSessionTime(now) {
   }
 
   if (marcheClock && mode === "playing") {
-    const millisecondsLeft = roundStartsAt + MARCHE_ROUND_DURATION - now;
-    updateMarcheClock(millisecondsLeft);
+    const millisecondsLeft = roundStartsAt + marcheRoundDuration - now;
+    updateMarcheClock(millisecondsLeft, true);
     if (millisecondsLeft <= 0) endRound("time");
   }
 }
@@ -824,6 +830,28 @@ byId("retry").addEventListener("click", () => {
   updateSessionTime(now);
   if (!generationFinished() && mode === "between") startRound(now);
 });
+
+if (marcheSettings) {
+  const secondsField = byId("marche-duration-seconds");
+  byId("marche-open-settings").addEventListener("click", () => {
+    secondsField.value = String(marcheRoundDuration / 1000);
+    marcheSettings.showModal();
+  });
+  byId("marche-cancel-settings").addEventListener("click", () => marcheSettings.close());
+  byId("marche-time-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const now = performance.now();
+    updateSessionTime(now);
+    marcheRoundDuration = secondsField.valueAsNumber * 1000;
+    byId("marche-turn-duration").textContent = formatMarcheDuration();
+    marcheSettings.close();
+    if (mode === "intro" || mode === "starting") updateMarcheClock(marcheRoundDuration);
+    else if (mode === "playing") updateSessionTime(now);
+  });
+  marcheSettings.addEventListener("close", () => {
+    if (mode === "between") byId("round-title").focus({ preventScroll: true });
+  });
+}
 
 function openRanking() {
   if (eventCard) window.parent.postMessage({ type: "oekaki-wait-game:refresh-ranking" }, window.location.origin);
