@@ -11,6 +11,7 @@ const STEP = 1 / 120;
 const ROUND_COUNTDOWN_SECONDS = 3;
 const ROUND_START_BANNER_DURATION = 650;
 const ROUND_START_DURATION = ROUND_COUNTDOWN_SECONDS * 1000 + ROUND_START_BANNER_DURATION;
+const MARCHE_ROUND_DURATION = 60_000;
 const DEMO_GENERATION_DURATION = 180;
 const TREE_BONUS = 100;
 const PLAY_RANKING_LIMIT = 5;
@@ -53,6 +54,8 @@ const nameField = byId("player-name");
 const nicknameError = byId("nickname-error");
 const roundStartCue = byId("round-start");
 const roundStartLabel = byId("round-start-label");
+const marcheClock = byId("marche-clock");
+const timeRemaining = byId("time-remaining");
 const generationProgress = byId("progress");
 const reduceMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
 const leaderboard = byId("leaderboard");
@@ -61,14 +64,14 @@ const workDialog = byId("work-dialog");
 const workCanvas = byId("work-preview");
 const format = new Intl.NumberFormat("ja-JP");
 const gameQuery = new URLSearchParams(window.location.search);
-const inWaitingViewer = window.parent !== window && gameQuery.get("embedded") === "1";
+const inWaitingViewer = !marcheClock && window.parent !== window && gameQuery.get("embedded") === "1";
 const localDrawing = inWaitingViewer && gameQuery.get("local") === "1";
 const cardParam = inWaitingViewer && gameQuery.get("id");
 const drawingCard = /^(?:0[1-9]|[1-9]\d|100)$/.test(cardParam) ? cardParam : null;
 const eventCard = gameQuery.get("practice") === "1" ? null : drawingCard;
 let drawingUrl = "";
 
-let scores = eventCard ? [] : readScores();
+let scores = marcheClock || eventCard ? [] : readScores();
 let loadedEventScores = false;
 let pendingRoundId = "";
 let lastRoundEnd = "";
@@ -290,6 +293,7 @@ function renderPlayRanking() {
 
 function updateScore() {
   scoreNumber.textContent = format.format(score);
+  if (marcheClock) return;
   const best = scores.find(isPlayer);
   byId("best-score").textContent = best ? format.format(best.score) : "—";
   const opponents = scores.filter((entry) => !isPlayer(entry) && !hasProhibitedNickname(entry.name));
@@ -331,6 +335,14 @@ function setRoundStartLabel(secondsLeft) {
   roundStartCue.setAttribute("data-counting", String(counting));
 }
 
+function updateMarcheClock(millisecondsLeft) {
+  const secondsLeft = Math.max(0, Math.ceil(millisecondsLeft / 1000));
+  const label = `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, "0")}`;
+  if (timeRemaining.textContent === label) return;
+  timeRemaining.textContent = label;
+  marcheClock.dataset.ending = String(secondsLeft <= 10);
+}
+
 function startRound(now = performance.now()) {
   mode = "starting";
   roundStartsAt = now + ROUND_START_DURATION;
@@ -351,7 +363,12 @@ function startRound(now = performance.now()) {
   roundStartCue.hidden = false;
   clearScoreFeedback();
   updateScore();
-  renderPlayRanking();
+  if (marcheClock) {
+    updateMarcheClock(MARCHE_ROUND_DURATION);
+    marcheClock.hidden = false;
+  } else {
+    renderPlayRanking();
+  }
   updateNextPiece();
   drawBoard();
   board.focus({ preventScroll: true });
@@ -383,6 +400,15 @@ function endRound(reason = "overflow") {
   mode = generationFinished() ? "complete" : "between";
   effects = [];
   clearScoreFeedback();
+  if (marcheClock) {
+    marcheClock.hidden = reason !== "time";
+    byId("round-reason").textContent = reason === "time" ? "1分たったよ！" : "箱がいっぱい！";
+    byId("round-score").textContent = `${format.format(score)} 点`;
+    byId("round-result").hidden = false;
+    byId("game-overlay").hidden = false;
+    byId("round-title").focus({ preventScroll: true });
+    return;
+  }
   recordScore();
   updateScore();
   renderPlayRanking();
@@ -431,6 +457,12 @@ function updateSessionTime(now) {
     }
     mode = "playing";
     roundStartCue.hidden = true;
+  }
+
+  if (marcheClock && mode === "playing") {
+    const millisecondsLeft = roundStartsAt + MARCHE_ROUND_DURATION - now;
+    updateMarcheClock(millisecondsLeft);
+    if (millisecondsLeft <= 0) endRound("time");
   }
 }
 
@@ -512,7 +544,7 @@ async function useGameDrawing(drawing) {
 function drop() {
   const now = performance.now();
   updateSessionTime(now);
-  if (mode !== "playing" || cooldown > 0 || leaderboard.open || workDialog.open) return;
+  if (mode !== "playing" || cooldown > 0 || leaderboard?.open || workDialog?.open) return;
   addPiece(body(current, boundedAim(aim, current), dropHeight(current), { x: 0, y: 1.25 }));
   current = next;
   next = randomDropLevel(now - roundStartsAt);
@@ -717,7 +749,7 @@ function frame(now) {
   const elapsed = Math.min(0.05, (now - (lastFrame || now)) / 1000);
   lastFrame = now;
   updateSessionTime(performance.now());
-  if (mode === "playing" && !leaderboard.open && !workDialog.open) {
+  if (mode === "playing" && !leaderboard?.open && !workDialog?.open) {
     pendingTime += elapsed;
     while (pendingTime >= STEP && mode === "playing") {
       step();
@@ -751,7 +783,7 @@ function showNicknameError(message) {
   if (message) nameField.focus();
 }
 
-byId("start-form").addEventListener("submit", (event) => {
+byId("start-form")?.addEventListener("submit", (event) => {
   event.preventDefault();
   const candidate = nameField.value.trim();
   if (!candidate.replace(/[\p{Cf}\p{M}]/gu, "").trim()) return showNicknameError("ニックネームを入れてください。");
@@ -767,7 +799,7 @@ byId("start-form").addEventListener("submit", (event) => {
   byId("rules-title").focus();
 });
 
-byId("back-to-welcome").addEventListener("click", () => {
+byId("back-to-welcome")?.addEventListener("click", () => {
   mode = "intro";
   byId("rules-screen").hidden = true;
   byId("welcome-screen").hidden = false;
@@ -775,16 +807,18 @@ byId("back-to-welcome").addEventListener("click", () => {
 });
 
 byId("begin-game").addEventListener("click", () => {
-  if (mode !== "rules" || generationFinished()) return;
-  byId("rules-screen").hidden = true;
+  if (mode !== (marcheClock ? "intro" : "rules") || generationFinished()) return;
+  byId(marcheClock ? "welcome-screen" : "rules-screen").hidden = true;
   byId("game-screen").hidden = false;
   const now = performance.now();
-  if (!inWaitingViewer) generationCompletesAt = now + DEMO_GENERATION_DURATION * 1000;
-  byId("status-title").textContent = "立体化中";
+  if (!marcheClock) {
+    if (!inWaitingViewer) generationCompletesAt = now + DEMO_GENERATION_DURATION * 1000;
+    byId("status-title").textContent = "立体化中";
+  }
   startRound(now);
 });
 
-nameField.addEventListener("input", () => showNicknameError(""));
+nameField?.addEventListener("input", () => showNicknameError(""));
 byId("retry").addEventListener("click", () => {
   const now = performance.now();
   updateSessionTime(now);
@@ -800,8 +834,8 @@ function openRanking() {
   alignResultRanking(playerRow);
 }
 
-byId("open-leaderboard").addEventListener("click", openRanking);
-byId("show-results").addEventListener("click", openRanking);
+byId("open-leaderboard")?.addEventListener("click", openRanking);
+byId("show-results")?.addEventListener("click", openRanking);
 
 function aimAt(event) {
   const bounds = board.getBoundingClientRect();
@@ -903,7 +937,7 @@ function drawWork() {
   ctx.restore();
 }
 
-byId("open-work").addEventListener("click", () => {
+byId("open-work")?.addEventListener("click", () => {
   if (inWaitingViewer) {
     showWorkInViewer();
     return;
@@ -913,19 +947,19 @@ byId("open-work").addEventListener("click", () => {
   workDialog.showModal();
   workCanvas.focus();
 });
-workDialog.addEventListener("close", () => byId("show-results").focus({ preventScroll: true }));
-workCanvas.addEventListener("pointerdown", (event) => {
+workDialog?.addEventListener("close", () => byId("show-results").focus({ preventScroll: true }));
+workCanvas?.addEventListener("pointerdown", (event) => {
   dragX = event.clientX;
   workCanvas.setPointerCapture(event.pointerId);
 });
-workCanvas.addEventListener("pointermove", (event) => {
+workCanvas?.addEventListener("pointermove", (event) => {
   if (dragX === null) return;
   workAngle += (event.clientX - dragX) * 0.018;
   dragX = event.clientX;
   drawWork();
 });
-workCanvas.addEventListener("lostpointercapture", () => { dragX = null; });
-workCanvas.addEventListener("keydown", (event) => {
+workCanvas?.addEventListener("lostpointercapture", () => { dragX = null; });
+workCanvas?.addEventListener("keydown", (event) => {
   if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
   event.preventDefault();
   workAngle += event.key === "ArrowLeft" ? -0.22 : 0.22;

@@ -261,3 +261,29 @@ dialog::backdrop { background: #193b35ad; }
   .button:active:enabled { transform: none; }
   .round-start { animation: none; }
 }
+
+[data-marche] #welcome-screen .marche-welcome {
+  width: min(100%, 34rem);
+  gap: 1rem;
+  padding: clamp(1rem, 4vw, 1.75rem);
+}
+[data-marche] .marche-welcome .welcome-art { grid-column: auto; grid-row: auto; }
+[data-marche] .marche-welcome .welcome-copy { text-align: center; }
+[data-marche] .marche-welcome .welcome-copy p { margin-top: .5rem; }
+[data-marche] .marche-welcome .welcome-copy .marche-event { margin: 0 0 .4rem; font-size: .875rem; font-weight: 750; }
+[data-marche] .marche-welcome .button { min-height: 3.25rem; font-size: 1rem; }
+[data-marche] .session-clock strong { font-size: clamp(1.55rem, 5.5vw, 2.25rem); }
+[data-marche] .session-clock[data-ending="true"] strong { color: var(--berry-dark); }
+[data-marche] .game-panel { grid-template-areas: "hud hud" "sidebar board"; }
+[data-marche] #round-reason { font-weight: 750; }
+
+@media (max-width: 680px) {
+  [data-marche] .game-panel {
+    --stage-limit: max(10rem, calc(80dvh - 9.25rem));
+    grid-template-areas: "hud" "sidebar" "board";
+    grid-template-columns: minmax(0, 1fr);
+    width: min(100%, var(--stage-limit));
+  }
+  [data-marche] .play-sidebar { contain: none; grid-template-rows: auto; }
+  [data-marche] .score-main { grid-template-columns: auto 1fr; align-items: center; column-gap: .75rem; }
+}
