@@ -9,7 +9,7 @@ export function workshopPages(studioPage, monitorPage, published = false) {
     .replace('</body>', () => cardPicker + '\n  </body>');
   const ordinaryStudio = (published ? studioPage.replace("https://api.github.com;", "https://api.github.com https://0.peerjs.com wss://0.peerjs.com;") : studioPage)
     .replace('</head>', `  <link rel="stylesheet" href="${assetPath}mode-entry.css?v=2">
-      <script type="module" src="${assetPath}mode-entry.js?v=8"></script>
+      <script type="module" src="${assetPath}mode-entry.js?v=9"></script>
     </head>`)
     .replace('<button type="button" id="start-workshop" class="primary">スタート</button>', `<div class="welcome-actions">
           <button type="button" id="start-workshop" class="primary">スタート</button>
@@ -31,6 +31,6 @@ export function workshopPages(studioPage, monitorPage, published = false) {
     .replace("connect-src 'self' https://api.github.com", published ? "connect-src 'self' https://0.peerjs.com wss://0.peerjs.com" : "connect-src 'self'; frame-src 'self'")
     .replace('</head>', `  <link rel="stylesheet" href="${assetPath}phone.css?v=9">\n  </head>`)
     .replace(/<script src="studio\.js[^"]*" type="module"><\/script>/,
-      `<script src="${assetPath}phone.js?v=8" type="module"></script>`);
+      `<script src="${assetPath}phone.js?v=9" type="module"></script>`);
   return { ordinaryStudio, studio, monitor };
 }

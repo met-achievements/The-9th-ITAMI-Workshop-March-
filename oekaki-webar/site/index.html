@@ -10,7 +10,7 @@
       content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'none'; form-action 'none'"
     />
     <title>おえかき立体工房</title>
-    <link rel="stylesheet" href="style.css?v=22" />
+    <link rel="stylesheet" href="style.css?v=23" />
     <link rel="stylesheet" href="./ui-theme.css?v=3" />
     <link rel="stylesheet" href="./studio-tools.css?v=4" />
     <link rel="stylesheet" href="./studio-flow.css?v=5" />
@@ -88,6 +88,8 @@
                 <button type="button" class="transform-handle resize-handle corner-ne" data-corner="1" aria-label="右上の角をドラッグして大きさを変える" title="ドラッグで大きさを変える"></button>
                 <button type="button" class="transform-handle resize-handle corner-se" data-corner="2" aria-label="右下の角をドラッグして大きさを変える" title="ドラッグで大きさを変える"></button>
                 <button type="button" class="transform-handle resize-handle corner-sw" data-corner="3" aria-label="左下の角をドラッグして大きさを変える" title="ドラッグで大きさを変える"></button>
+                <button type="button" class="transform-handle stretch-handle" data-stretch="stretchX" aria-label="辺をドラッグして幅を変える" title="幅を変える" hidden></button>
+                <button type="button" class="transform-handle stretch-handle" data-stretch="stretchY" aria-label="辺をドラッグして高さを変える" title="高さを変える" hidden></button>
                 <button type="button" id="rotate-handle" class="transform-handle rotate-handle" aria-label="丸をドラッグして角度を変える" title="ドラッグで角度を変える"><span aria-hidden="true">↻</span></button>
               </div>
               <div id="hint" aria-hidden="true">ゆびやペンで描いてね</div>
@@ -157,8 +159,16 @@
                 <summary>数字で細かく調整</summary>
                 <label class="group-title" for="template-angle">角度 <output id="angle-value" for="template-angle">0°</output></label>
                 <input type="range" id="template-angle" min="-180" max="180" step="1" value="0" />
-                <label class="group-title" for="template-size">大きさ <output id="size-value" for="template-size">55%</output></label>
-                <input type="range" id="template-size" min="20" max="100" step="1" value="55" />
+                <label class="group-title" for="template-size">大きさ（%）</label>
+                <div class="size-stepper">
+                  <button type="button" id="size-decrease" aria-label="小さくする">−</button>
+                  <input type="number" id="template-size" min="20" step="1" value="55" inputmode="decimal" />
+                  <button type="button" id="size-increase" aria-label="大きくする">＋</button>
+                </div>
+                <div class="stamp-stretch-fields" id="stamp-stretch-fields" hidden>
+                  <label class="group-title">横の倍率（%）<input type="number" id="stamp-width" min="20" step="1" value="100" inputmode="decimal" /></label>
+                  <label class="group-title">縦の倍率（%）<input type="number" id="stamp-height" min="20" step="1" value="100" inputmode="decimal" /></label>
+                </div>
               </details>
           </div>
           <dialog id="brush-picker" class="brush-picker" aria-labelledby="brush-title">
@@ -274,6 +284,6 @@
         </div>
       </form>
     </dialog>
-    <script src="studio.js?v=34" type="module"></script>
+    <script src="studio.js?v=35" type="module"></script>
   </body>
 </html>

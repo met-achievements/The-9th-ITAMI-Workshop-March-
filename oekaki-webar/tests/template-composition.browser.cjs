@@ -473,6 +473,48 @@ const server = http.createServer((request, response) => {
         await page.locator('#studio').scrollIntoViewIfNeeded();
         await page.screenshot({ path: path.join(output, `templates-${width}.png`), fullPage: true });
       }
+
+      const itemPicker = page.locator('#active-template');
+      const square = await itemPicker.locator('option').filter({ hasText: '四角' }).getAttribute('value');
+      await itemPicker.selectOption(square);
+      const beforeStretch = await image();
+      const widthGrip = '[data-stretch="stretchX"]', heightGrip = '[data-stretch="stretchY"]';
+      const [gripX, gripY] = await handlePosition(widthGrip);
+      const outward = Math.sign(gripX - stampCenters[1][0]);
+      await stroke(gripX, gripY, 80 * outward, 0);
+      const stretchedWidth = Number(await page.locator('#stamp-width').inputValue());
+      assert(stretchedWidth > 125, 'Dragging the width handle away from the center widens a square');
+      assert.equal(await page.locator('#stamp-height').inputValue(), '100');
+      assert.notEqual(await image(), beforeStretch);
+      await stroke(...await handlePosition(heightGrip), 0, 66);
+      const stretchedHeight = Number(await page.locator('#stamp-height').inputValue());
+      assert(stretchedHeight > 120, 'The bottom handle changes only the height');
+      assert.equal(await page.locator('#stamp-width').inputValue(), String(stretchedWidth));
+      await page.locator('#undo').click();
+      assert.equal(await page.locator('#stamp-height').inputValue(), '100');
+      await range('template-angle', 90);
+      await stroke(...await handlePosition(widthGrip), 0, 70);
+      assert(Number(await page.locator('#stamp-width').inputValue()) > stretchedWidth, 'A turned stamp stretches along its own horizontal axis');
+      const newWidth = await page.locator('#stamp-width').inputValue();
+      await range('template-size', 250);
+      assert.equal(await page.locator('#template-size').inputValue(), '250');
+      assert.equal(await page.locator('#stamp-width').inputValue(), newWidth, 'Uniform resizing keeps the stamp proportions');
+      const stretchedDraft = await image();
+      await page.reload({ waitUntil: 'networkidle' });
+      await page.getByText('描きかけの絵を復元しました。', { exact: true }).waitFor();
+      assert.equal(await image(), stretchedDraft);
+      assert.equal(await page.locator('#stamp-width').inputValue(), newWidth);
+
+      await itemPicker.selectOption(ids[0]);
+      await page.locator('#move').click();
+      assert.equal(await page.locator(widthGrip).isVisible(), false, 'Templates keep proportional resizing');
+      await range('template-size', 420);
+      assert.equal(await page.locator('#template-size').inputValue(), '420');
+      await page.locator('.precise-transform').evaluate((details) => { details.open = true; });
+      await page.locator('#size-increase').click();
+      assert(Number(await page.locator('#template-size').inputValue()) > 420, 'The increase button also works past 100 percent');
+      await handlePosition('[data-corner="2"]');
+
       assert.deepEqual(errors, []);
       console.log(JSON.stringify({ width, additions: 3, drag: true, rotation: true, paintedTransforms: true,
         undo: true, preservedTools: true, restoresDraft: true, stackingOrder: true, errors }));

@@ -87,19 +87,25 @@ export class TemplateComposition {
     return true;
   }
 
+  scaleFactors({ scale, stretchX = 1, stretchY = 1 }) {
+    return [scale * stretchX, scale * stretchY];
+  }
+
   localPoint(item, [x, y]) {
     const angle = -item.angle * Math.PI / 180;
     const dx = x - item.x, dy = y - item.y;
+    const [scaleX, scaleY] = this.scaleFactors(item);
     return [
-      (dx * Math.cos(angle) - dy * Math.sin(angle)) / item.scale + item.surface.width / 2,
-      (dx * Math.sin(angle) + dy * Math.cos(angle)) / item.scale + item.surface.height / 2,
+      (dx * Math.cos(angle) - dy * Math.sin(angle)) / scaleX + item.surface.width / 2,
+      (dx * Math.sin(angle) + dy * Math.cos(angle)) / scaleY + item.surface.height / 2,
     ];
   }
 
   worldPoint(item, [x, y]) {
     const angle = item.angle * Math.PI / 180;
-    const dx = (x - item.surface.width / 2) * item.scale;
-    const dy = (y - item.surface.height / 2) * item.scale;
+    const [scaleX, scaleY] = this.scaleFactors(item);
+    const dx = (x - item.surface.width / 2) * scaleX;
+    const dy = (y - item.surface.height / 2) * scaleY;
     return [item.x + dx * Math.cos(angle) - dy * Math.sin(angle),
       item.y + dx * Math.sin(angle) + dy * Math.cos(angle)];
   }
@@ -123,22 +129,45 @@ export class TemplateComposition {
     return bounds;
   }
 
-  geometry() {
+  geometry({ x: viewX = 0, y: viewY = 0, size = 1 } = {}) {
     const item = this.active;
     if (!item) return null;
     const unit = this.canvas.width / (this.canvas.getBoundingClientRect().width || this.canvas.width);
-    const padding = 10 * unit / item.scale;
+    const [scaleX, scaleY] = this.scaleFactors(item);
+    const padX = 10 * unit / scaleX, padY = 10 * unit / scaleY;
     const bounds = this.bounds(item);
-    const left = bounds.left - padding, right = bounds.right + padding;
-    const top = bounds.top - padding, bottom = bounds.bottom + padding;
+    const left = bounds.left - padX, right = bounds.right + padX;
+    const top = bounds.top - padY, bottom = bounds.bottom + padY;
+    const midX = (left + right) / 2, midY = (top + bottom) / 2;
     const corners = [[left, top], [right, top], [right, bottom], [left, bottom]].map((p) => this.worldPoint(item, p));
-    const topMiddle = this.worldPoint(item, [(left + right) / 2, top]);
-    const rotate = this.worldPoint(item, [(left + right) / 2, top - 44 * unit / item.scale]);
+    const topMiddle = this.worldPoint(item, [midX, top]);
+    const rotate = this.worldPoint(item, [midX, top - 44 * unit / scaleY]);
+    const { width, height } = this.canvas;
     const keepVisible = ([x, y], margin = 24) => [
-      Math.max(margin * unit, Math.min(this.canvas.width - margin * unit, x)),
-      Math.max(margin * unit, Math.min(this.canvas.height - margin * unit, y)),
+      Math.max(viewX * width + margin * unit, Math.min((viewX + size) * width - margin * unit, x)),
+      Math.max(viewY * height + margin * unit, Math.min((viewY + size) * height - margin * unit, y)),
     ];
-    return { corners, topMiddle, rotate: keepVisible(rotate, 48), handles: corners.map((p) => keepVisible(p)), unit };
+    const middle = this.worldPoint(item, [midX, midY]);
+    const centerGap = ([x, y]) => Math.max(Math.abs(x - middle[0]), Math.abs(y - middle[1]));
+    function positionSide(point) {
+      const distance = centerGap(point);
+      const reach = Math.max(1, 24 * unit / (distance || 1));
+      return keepVisible([middle[0] + (point[0] - middle[0]) * reach, middle[1] + (point[1] - middle[1]) * reach]);
+    }
+    function stretchSide(front, back) {
+      const preferred = positionSide(front);
+      if (centerGap(preferred) >= 24 * unit) return { handle: preferred, anchor: back, direction: 1 };
+      // Near the paper's edge, keep the grip from covering the area used to move the stamp.
+      const opposite = positionSide(back);
+      return centerGap(opposite) > centerGap(preferred)
+        ? { handle: opposite, anchor: front, direction: -1 }
+        : { handle: preferred, anchor: back, direction: 1 };
+    }
+    const sides = item.stamp ? {
+      stretchX: stretchSide(this.worldPoint(item, [right, midY]), this.worldPoint(item, [left, midY])),
+      stretchY: stretchSide(this.worldPoint(item, [midX, bottom]), topMiddle),
+    } : null;
+    return { corners, topMiddle, rotate: keepVisible(rotate, 48), handles: corners.map((p) => keepVisible(p)), sides, unit };
   }
 
   containsActive(point) {
@@ -180,11 +209,11 @@ export class TemplateComposition {
   transform(ctx, item) {
     ctx.translate(item.x, item.y);
     ctx.rotate(item.angle * Math.PI / 180);
-    ctx.scale(item.scale, item.scale);
+    ctx.scale(...this.scaleFactors(item));
     ctx.translate(-item.surface.width / 2, -item.surface.height / 2);
   }
 
-  render(showSelection = false) {
+  render(showSelection = false, view) {
     const ctx = this.canvas.getContext('2d');
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     ctx.drawImage(this.base, 0, 0);
@@ -197,7 +226,7 @@ export class TemplateComposition {
     const overlay = this.selection.getContext('2d');
     overlay.clearRect(0, 0, this.selection.width, this.selection.height);
     if (!showSelection || !this.active) return null;
-    const geometry = this.geometry();
+    const geometry = this.geometry(view);
     overlay.save();
     overlay.strokeStyle = '#09634e';
     overlay.lineWidth = 2 * geometry.unit;

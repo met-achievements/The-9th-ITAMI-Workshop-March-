@@ -14,7 +14,7 @@ import {
 } from './upload.js?v=6';
 import { installCardPicker } from './card-picker.js';
 import { drawTemplate, drawingTemplates, shapeStamps } from './drawing-templates.js?v=5';
-import { TemplateComposition, templateLimit } from './template-composition.js?v=7';
+import { TemplateComposition, templateLimit } from './template-composition.js?v=8';
 import { readReceipt, saveReceipt } from './receipt.js?v=5';
 import { retryPendingRounds } from './event-ranking.js?v=2';
 import { showWorkshopPhase } from './studio-flow.js?v=1';
@@ -34,6 +34,8 @@ const brushPicker = $('brush-picker');
 const colorMixer = $('color-mixer');
 const colorSliders = [$('color-hue'), $('color-saturation'), $('color-lightness')];
 const history = [];
+const minimumScale = 0.2;
+const sizeInputs = { 'template-size': 'scale', 'stamp-width': 'stretchX', 'stamp-height': 'stretchY' };
 const moveTouches = new Map();
 const touchInput = window.matchMedia('(any-pointer: coarse)');
 const localPhone = document.documentElement.hasAttribute('data-local-phone');
@@ -67,10 +69,11 @@ let lease = null,
 
 paper.addEventListener('contextmenu', (event) => event.preventDefault());
 export const drawingViewport = createDrawingViewport(paper, {
-  isEnabled: () => !busy && !$('tools').disabled && (localPhone || tool !== 'move'),
+  isEnabled: () => !busy && !$('tools').disabled && tool !== 'move',
   onTouchStart: beginViewportTouch,
   onTouchEnd: endViewportTouch,
   onChange: () => {
+    if (tool === 'move') render();
     viewportObserver?.();
     if (draft && hasInk) {
       draftDirty = true;
@@ -161,12 +164,18 @@ function say(message) {
   $('feedback').textContent = message;
 }
 function render() {
-  const geometry = composition.render(tool === 'move');
+  const geometry = composition.render(tool === 'move', drawingViewport.view);
   drawingObserver?.();
-  $('transform-handles').hidden = !geometry || busy;
+  const handles = $('transform-handles');
+  handles.hidden = !geometry || busy;
   if (!geometry) return;
-  for (const button of $('transform-handles').children) {
-    const position = button.id === 'rotate-handle' ? geometry.rotate : geometry.handles[Number(button.dataset.corner)];
+  handles.style.setProperty('--handle-scale', drawingViewport.view.size);
+  for (const button of handles.children) {
+    const side = button.dataset.stretch;
+    const position = side ? geometry.sides?.[side].handle
+      : button.id === 'rotate-handle' ? geometry.rotate : geometry.handles[Number(button.dataset.corner)];
+    button.hidden = !position;
+    if (!position) continue;
     button.style.left = `${100 * position[0] / canvas.width}%`;
     button.style.top = `${100 * position[1] / canvas.height}%`;
   }
@@ -358,7 +367,10 @@ function refreshGuide() {
   const count = composition.items.length;
   $('gesture-guide').hidden = !count;
   const stampGuide = tool === 'stamp' ? activeStamp.name + 'を置きたい場所を押してね。' : '';
-  const message = stampGuide || (tool === 'move'
+  const shapeGuide = tool === 'move' && composition.active?.stamp
+    ? (count > 1 ? '重なりはタップで切替。' : '') + '角で大きさ、辺で幅と高さを変えられるよ。'
+    : '';
+  const message = stampGuide || shapeGuide || (tool === 'move'
     ? (count > 1
       ? '重なった場所を押すたびに選び直せるよ。選んだ絵をドラッグで動かそう。'
       : touchInput.matches
@@ -372,7 +384,7 @@ function refreshGuide() {
   const phoneGuide = $('pan-guide');
   if (phoneGuide) phoneGuide.textContent = stampGuide || (tool === 'move' && count > 1
     ? '重なりはタップで切替'
-    : '2本指で移動・拡大縮小');
+    : tool === 'move' ? '2本指で絵を拡大・回転' : '2本指で移動・拡大縮小');
 }
 function refreshTemplates() {
   refreshGuide();
@@ -400,8 +412,12 @@ function refreshTemplates() {
     : `選んだ絵は、手前から${count - index}番目です。`;
   $('template-angle').value = active.angle;
   $('angle-value').textContent = `${active.angle}°`;
-  $('template-size').value = Math.round(active.scale * 100);
-  $('size-value').textContent = `${Math.round(active.scale * 100)}%`;
+  $('stamp-stretch-fields').hidden = !active.stamp;
+  for (const [id, property] of Object.entries(sizeInputs)) {
+    $(id).value = Math.round((active[property] ?? 1) * 100);
+  }
+  $('size-decrease').disabled = busy || active.scale <= minimumScale;
+  $('size-increase').disabled = busy;
 }
 function addTemplate(template) {
   const count = composition.templateCount;
@@ -479,22 +495,48 @@ for (const button of $('layer-order').children) button.onclick = () => {
   refresh();
   drawingActivity();
 };
-for (const [id, property, multiplier] of [['template-angle', 'angle', 1], ['template-size', 'scale', 0.01]]) {
-  $(id).oninput = () => {
-    const item = composition.active;
-    if (busy || pointer !== null || !item) return;
-    const value = Number($(id).value) * multiplier;
-    if (item[property] === value) return;
-    if (transformControl !== id) {
-      remember();
-      transformControl = id;
-    }
-    item[property] = value;
-    refresh();
-    drawingActivity();
-  };
-  $(id).onchange = $(id).onblur = () => { transformControl = null; };
+$('template-angle').oninput = (event) => {
+  const item = composition.active;
+  const angle = event.target.valueAsNumber;
+  if (busy || pointer !== null || !item || angle === item.angle) return;
+  if (transformControl !== 'template-angle') {
+    remember();
+    transformControl = 'template-angle';
+  }
+  item.angle = angle;
+  refresh();
+  drawingActivity();
+};
+$('template-angle').onchange = $('template-angle').onblur = () => { transformControl = null; };
+
+function resizeFactor(value, previous) {
+  return Number.isFinite(value) ? Math.max(minimumScale, value) : previous;
 }
+function setSelectedSize(property, value) {
+  const item = composition.active;
+  if (busy || pointer !== null || !item || (property !== 'scale' && !item.stamp)) return;
+  const previous = item[property] ?? 1;
+  const next = resizeFactor(value, previous);
+  if (next === previous) {
+    refreshTemplates();
+    return;
+  }
+  remember();
+  item[property] = next;
+  refresh();
+  drawingActivity();
+}
+for (const [id, property] of Object.entries(sizeInputs)) {
+  const input = $(id);
+  input.onchange = () => setSelectedSize(property, input.valueAsNumber / 100);
+  input.onkeydown = (event) => {
+    if (event.key === 'Enter') input.blur();
+  };
+}
+for (const [id, direction] of [['size-decrease', -1], ['size-increase', 1]]) $(id).onclick = () => {
+  const scale = composition.active?.scale;
+  if (scale !== undefined) setSelectedSize('scale', Math.round((scale + direction * Math.max(0.1, scale * 0.1)) * 100) / 100);
+};
 function rgbChannels(paint) {
   if (/^#[a-f\d]{6}$/i.test(paint)) return paint.slice(1).match(/../g).map((channel) => parseInt(channel, 16));
   return paint.match(/\d+/g).slice(0, 3).map(Number);
@@ -567,13 +609,18 @@ function stroke(from, to) {
   const width = Number($('width').value);
   function segment(target, start, end) {
     const ctx = target.canvas.getContext('2d');
-    if (target.item) {
-      start = composition.localPoint(target.item, start);
-      end = composition.localPoint(target.item, end);
-    }
     ctx.save();
+    if (target.item) {
+      const [scaleX, scaleY] = composition.scaleFactors(target.item);
+      const localStart = composition.localPoint(target.item, start);
+      const localEnd = composition.localPoint(target.item, end);
+      // Keep the brush round on the paper while storing the stroke on the stretched artwork.
+      ctx.scale(1 / scaleX, 1 / scaleY);
+      start = [localStart[0] * scaleX, localStart[1] * scaleY];
+      end = [localEnd[0] * scaleX, localEnd[1] * scaleY];
+    }
     ctx.globalCompositeOperation = tool === 'eraser' ? 'destination-out' : 'source-over';
-    ctx.lineWidth = width / (target.item?.scale ?? 1);
+    ctx.lineWidth = width;
     ctx.lineJoin = ctx.lineCap = 'round';
     ctx.strokeStyle = ctx.fillStyle = color;
     ctx.beginPath();
@@ -654,6 +701,9 @@ function touchFrame() {
     angle: Math.atan2(y2 - y1, x2 - x1),
   };
 }
+function project([x, y], [originX, originY], [axisX, axisY]) {
+  return (x - originX) * axisX + (y - originY) * axisY;
+}
 function startMove(event, here) {
   const touch = event.pointerType === 'touch';
   if (pointer !== null) {
@@ -681,7 +731,8 @@ function startMove(event, here) {
   if (touch) moveTouches.set(pointer, here);
   if (!item) return; // The second finger can start a gesture when the first lands on blank paper.
 
-  const kind = handle ? (handle.id === 'rotate-handle' ? 'rotate' : 'resize') : 'move';
+  const stretch = handle?.dataset.stretch;
+  const kind = !handle ? 'move' : stretch ? 'stretch' : handle.id === 'rotate-handle' ? 'rotate' : 'resize';
   const cycleOnTap = kind === 'move' && item.id === composition.activeId;
   composition.activeId = item.id;
   canvas.dataset.dragging = 'true';
@@ -691,10 +742,18 @@ function startMove(event, here) {
   }
   if (kind === 'rotate') drag.pointerAngle = Math.atan2(here[1] - item.y, here[0] - item.x);
   if (kind === 'resize') {
-    const geometry = composition.geometry();
+    const geometry = composition.geometry(drawingViewport.view);
     drag.anchor = geometry.corners[(Number(handle.dataset.corner) + 2) % 4];
     drag.vector = [here[0] - drag.anchor[0], here[1] - drag.anchor[1]];
     drag.distanceSquared = Math.max(1, drag.vector[0] ** 2 + drag.vector[1] ** 2);
+  } else if (kind === 'stretch') {
+    const { anchor, direction } = composition.geometry(drawingViewport.view).sides[stretch];
+    const radians = (item.angle + (stretch === 'stretchY' ? 90 : 0)) * Math.PI / 180;
+    const axis = [direction * Math.cos(radians), direction * Math.sin(radians)];
+    drag.stretch = {
+      property: stretch, factor: item[stretch] ?? 1, axis,
+      span: Math.max(1, project(here, anchor, axis)), center: project([item.x, item.y], anchor, axis),
+    };
   }
   refresh();
 }
@@ -708,7 +767,7 @@ function transformWithTwoFingers() {
   if (distance < 1) return;
   rememberDrag();
   const { item, anchor } = drag;
-  item.scale = Math.max(0.2, Math.min(1, drag.scale * distance / drag.distance));
+  item.scale = resizeFactor(drag.scale * distance / drag.distance, item.scale);
   item.angle = normalizedAngle(drag.angle + (angle - drag.pointerAngle) * 180 / Math.PI);
   // Keep the same point of the artwork beneath the midpoint as the fingers move.
   const [x, y] = composition.worldPoint(item, anchor);
@@ -726,7 +785,7 @@ canvas.parentElement.onpointerdown = (event) => {
   }
   if (tool === 'stamp') {
     remember();
-    composition.addStamp(activeStamp, here, Math.max(0.2, 0.7 * drawingViewport.view.size));
+    composition.addStamp(activeStamp, here, Math.max(minimumScale, 0.7 * drawingViewport.view.size));
     refresh();
     drawingActivity();
     return;
@@ -766,10 +825,17 @@ canvas.onpointermove = (event) => {
     } else if (drag.kind === 'resize') {
       const dx = next[0] - drag.anchor[0], dy = next[1] - drag.anchor[1];
       const ratio = (dx * drag.vector[0] + dy * drag.vector[1]) / drag.distanceSquared;
-      drag.item.scale = Math.max(0.2, Math.min(1, drag.scale * ratio));
+      drag.item.scale = resizeFactor(drag.scale * ratio, drag.item.scale);
       const actualRatio = drag.item.scale / drag.scale;
       composition.move(drag.item, drag.anchor[0] + (drag.x - drag.anchor[0]) * actualRatio,
         drag.anchor[1] + (drag.y - drag.anchor[1]) * actualRatio);
+    } else if (drag.kind === 'stretch') {
+      const { property, factor, axis, span, center } = drag.stretch;
+      const ratio = 1 + project(next, drag.start, axis) / span;
+      const nextFactor = resizeFactor(factor * ratio, drag.item[property] ?? 1);
+      drag.item[property] = nextFactor;
+      const shift = center * (nextFactor / factor - 1);
+      composition.move(drag.item, drag.x + axis[0] * shift, drag.y + axis[1] * shift);
     } else {
       composition.move(drag.item, drag.x + next[0] - drag.start[0], drag.y + next[1] - drag.start[1]);
     }
@@ -806,13 +872,16 @@ function normalizedAngle(angle) {
   return Math.round(((angle + 180) % 360 + 360) % 360 - 180);
 }
 for (const button of $('transform-handles').children) {
-  const kind = button.id === 'rotate-handle' ? 'rotate' : 'resize';
   function adjust(direction, large = false) {
     if (busy || pointer !== null || !composition.active) return;
-    remember();
     const item = composition.active;
-    if (kind === 'rotate') item.angle = normalizedAngle(item.angle + direction * (large ? 15 : 5));
-    else item.scale = Math.max(0.2, Math.min(1, item.scale + direction * (large ? 0.1 : 0.05)));
+    if (button.id !== 'rotate-handle') {
+      const property = button.dataset.stretch || 'scale';
+      setSelectedSize(property, (item[property] ?? 1) + direction * (large ? 0.1 : 0.05));
+      return;
+    }
+    remember();
+    item.angle = normalizedAngle(item.angle + direction * (large ? 15 : 5));
     refresh();
     drawingActivity();
   }

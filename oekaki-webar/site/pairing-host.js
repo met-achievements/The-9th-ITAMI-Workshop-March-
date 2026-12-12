@@ -46,7 +46,7 @@ export function createHost() {
   });
 
   function setInvitation() {
-    const url = new URL('./pairing-draw.html?v=8', location.href);
+    const url = new URL('./pairing-draw.html?v=9', location.href);
     url.hash = [peerId, room.session, secret].join('.');
     const image = qrcode(0, 'M');
     image.addData(url.href);

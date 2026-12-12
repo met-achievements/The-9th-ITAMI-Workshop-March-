@@ -1,4 +1,4 @@
-import { drawingViewport, observeDrawing, pairedDrawing, restoreDrawingImage } from '../studio.js?v=34';
+import { drawingViewport, observeDrawing, pairedDrawing, restoreDrawingImage } from '../studio.js?v=35';
 import { installCardPicker } from '../card-picker.js';
 import { openDrawingDraft } from '../drawing-draft.js?v=2';
 import { showWorkshopPhase } from '../studio-flow.js?v=1';
