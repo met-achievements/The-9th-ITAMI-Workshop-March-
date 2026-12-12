@@ -17,12 +17,19 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { overscroll-behavior: none; }
+/* Suppress double-tap zoom in the game, including its nested scroll areas. */
+html, body, .setup-screen, .overlay, dialog, .ranking-scroll, #play-leaders {
+  touch-action: manipulation;
+}
 body {
   margin: 0;
   height: 100dvh;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   overflow: hidden;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
   background:
     radial-gradient(circle at 15% 30%, #e9ba7629 0 2px, transparent 3px) 0 0 / 32px 32px,
     radial-gradient(circle at 70% 70%, #ffffff8f 0 2px, transparent 3px) 7px 10px / 36px 36px,
@@ -61,7 +68,19 @@ main { min-height: 0; }
 .welcome-art { display: block; width: 100%; height: auto; border-radius: .95rem; }
 .start-fields { display: grid; gap: .48rem; }
 .setup-card label { color: var(--muted); font-size: .81rem; font-weight: 750; }
-.setup-card input { width: 100%; min-height: 2.55rem; padding: .48rem .65rem; border: 1.5px solid #d1c6aa; border-radius: .7rem; background: #fffdf7; color: var(--ink); }
+.setup-card input {
+  width: 100%;
+  min-height: 2.55rem;
+  padding: .48rem .65rem;
+  border: 1.5px solid #d1c6aa;
+  border-radius: .7rem;
+  background: #fffdf7;
+  color: var(--ink);
+  font-size: max(1rem, 16px);
+  -webkit-touch-callout: default;
+  -webkit-user-select: text;
+  user-select: text;
+}
 .setup-card input[aria-invalid="true"] { border-color: var(--berry); }
 .field-error { color: var(--berry-dark); font-size: .8rem; font-weight: 750; line-height: 1.45; }
 .start-fields .primary { margin: .2rem 0 .25rem; }
