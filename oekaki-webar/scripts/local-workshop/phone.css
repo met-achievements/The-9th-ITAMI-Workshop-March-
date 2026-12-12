@@ -37,7 +37,7 @@ html[data-local-phone][data-phase='studio'] #studio {
   gap: 4px;
 }
 html[data-local-phone] #studio[hidden] { display: none; }
-html[data-local-phone] #studio :is(.studio-actions, .studio-width, .template-controls, .canvas-guide, #gesture-guide, #feedback, #move, #open-color) {
+html[data-local-phone] #studio :is(.studio-actions, .studio-width, .template-controls, .canvas-guide, #gesture-guide, #feedback, #open-color) {
   display: none !important;
 }
 html[data-local-phone][data-phase='studio'] .studio-heading {
@@ -115,7 +115,7 @@ html[data-local-phone][data-phase='studio'] .drawing-stage .paper {
 #pan-guide { margin-left: 3px; font-size: .74rem; color: var(--muted); }
 html[data-local-phone][data-phase='studio'] .studio-tool-rail {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 3px;
   padding: 2px;
   margin: 0;
@@ -146,6 +146,10 @@ html[data-local-phone] .studio-tool-rail button {
 #end-phone-status:empty { display: none; }
 @media (max-width: 370px) {
   #pan-guide { display: none; }
+  .drawing-stage:has(#sheet[data-tool='stamp']) #pan-guide {
+    display: inline;
+    line-height: 1.2;
+  }
 }
 @media (orientation: landscape) and (max-height: 500px) {
   html[data-local-phone] .bar .brand-logo { width: 86px; }

@@ -217,6 +217,9 @@ h2,
   border-radius: 9px;
   overflow: hidden;
   touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
   box-shadow: 0 2px 4px #2036290a;
 }
 .paper-content {
@@ -598,7 +601,7 @@ dialog h2 {
 dialog p {
   margin-bottom: 0.6rem;
 }
-#templates {
+#templates, #stamp-picker {
   width: min(560px, calc(100% - 1.5rem));
   padding: clamp(0.75rem, 3vw, 1.4rem);
 }
@@ -619,13 +622,16 @@ dialog p {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
   gap: 0.55rem;
 }
-.template-option {
+#stamp-options {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+:is(.template-option, .stamp-option) {
   flex-direction: column;
   gap: 0.35rem;
   padding: 0.4rem;
   font-size: 0.86rem;
 }
-.template-option canvas {
+:is(.template-option, .stamp-option) canvas {
   display: block;
   width: min(100%, 7rem);
   height: auto;

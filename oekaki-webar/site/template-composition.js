@@ -1,4 +1,4 @@
-import { drawTemplate } from './drawing-templates.js?v=3';
+import { drawTemplate, shapeStamps } from './drawing-templates.js?v=5';
 
 export const templateLimit = 3;
 
@@ -13,10 +13,10 @@ export class TemplateComposition {
     this.boundsCache = new WeakMap();
   }
 
-  surface() {
+  surface(width = this.canvas.width, height = this.canvas.height) {
     const canvas = document.createElement('canvas');
-    canvas.width = this.canvas.width;
-    canvas.height = this.canvas.height;
+    canvas.width = width;
+    canvas.height = height;
     canvas.getContext('2d', { willReadFrequently: true });
     return canvas;
   }
@@ -26,23 +26,35 @@ export class TemplateComposition {
   }
 
   get name() {
-    return this.items.map((item) => item.name).join('・');
+    return this.items.filter((item) => !item.stamp).map((item) => item.name).join('・');
+  }
+
+  get templateCount() {
+    return this.items.filter((item) => !item.stamp).length;
   }
 
   add(template, placement) {
-    if (this.items.length >= templateLimit) return false;
+    const count = this.templateCount;
+    if (count >= templateLimit) return false;
     const positions = [[0.32, 0.58], [0.70, 0.58], [0.50, 0.28]];
     const [x, y] = placement?.position ?? positions.find(([x, y]) => this.items.every((item) =>
       Math.hypot(item.x - x * this.canvas.width, item.y - y * this.canvas.height) > this.canvas.width * 0.18,
-    )) ?? positions[this.items.length];
+    )) ?? positions[count];
+    this.place(template, this.surface(), x * this.canvas.width, y * this.canvas.height, placement?.scale ?? 0.55);
+    return true;
+  }
+
+  addStamp(stamp, [x, y], scale) {
+    this.place(stamp, this.surface(256, 256), x, y, scale, true);
+  }
+
+  place(design, surface, x, y, scale, stamp = false) {
     const item = {
-      id: String(this.nextId++), name: template.name, surface: this.surface(),
-      x: x * this.canvas.width, y: y * this.canvas.height, angle: 0, scale: placement?.scale ?? 0.55,
+      id: String(this.nextId++), name: design.name, surface, x, y, angle: 0, scale, stamp,
     };
-    drawTemplate(item.surface, template);
+    drawTemplate(surface, design);
     this.items.push(item);
     this.activeId = item.id;
-    return true;
   }
 
   removeActive() {
@@ -135,19 +147,24 @@ export class TemplateComposition {
     return x >= bounds.left && x <= bounds.right && y >= bounds.top && y <= bounds.bottom;
   }
 
+  covers(item, point) {
+    const [x, y] = this.localPoint(item, point).map(Math.floor);
+    return x >= 0 && y >= 0 && x < item.surface.width && y < item.surface.height &&
+      Boolean(item.surface.getContext('2d').getImageData(x, y, 1, 1).data[3]);
+  }
+
   hit(point, preferActive = false) {
+    const active = this.active;
+    if (preferActive && active && this.covers(active, point)) return active;
+    return this.items.findLast((item) => this.covers(item, point)) ?? null;
+  }
+
+  nextHit(point) {
     const ordered = [...this.items].reverse();
-    if (preferActive && this.active) {
-      ordered.splice(ordered.indexOf(this.active), 1);
-      ordered.unshift(this.active);
-    }
-    for (const item of ordered) {
-      const [x, y] = this.localPoint(item, point).map(Math.floor);
-      if (x < 0 || y < 0 || x >= item.surface.width || y >= item.surface.height) continue;
-      if (item.surface.getContext('2d', { willReadFrequently: true }).getImageData(x, y, 1, 1).data[3])
-        return item;
-    }
-    return null;
+    const selected = ordered.findIndex((item) => item.id === this.activeId);
+    if (selected < 0) return this.hit(point);
+    return [...ordered.slice(selected + 1), ...ordered.slice(0, selected)]
+      .find((item) => this.covers(item, point));
   }
 
   paintTarget(point) {
@@ -210,9 +227,10 @@ export class TemplateComposition {
     this.invalidateBounds();
     this.base.getContext('2d').putImageData(state.base, 0, 0);
     this.items = state.items.map(({ pixels, ...item }) => {
-      const surface = this.surface();
+      const surface = this.surface(pixels.width, pixels.height);
       surface.getContext('2d').putImageData(pixels, 0, 0);
-      return { ...item, surface };
+      const stamp = item.stamp ?? shapeStamps.some((shape) => shape.name === item.name);
+      return { ...item, surface, stamp };
     });
     this.activeId = state.activeId;
   }

@@ -1,6 +1,6 @@
 import qrcode from './vendor/workshop-qrcode.mjs';
 import { saveStaffToken, storedToken } from './upload.js';
-import { createWorkshopSession, key, messageLimit, validId } from './pairing-session.js?v=5';
+import { createWorkshopSession, key, messageLimit, validId } from './pairing-session.js?v=7';
 import { createPeer, pairingResponse } from './pairing-transport.js';
 
 export function createHost() {
@@ -46,7 +46,7 @@ export function createHost() {
   });
 
   function setInvitation() {
-    const url = new URL('./pairing-draw.html?v=5', location.href);
+    const url = new URL('./pairing-draw.html?v=7', location.href);
     url.hash = [peerId, room.session, secret].join('.');
     const image = qrcode(0, 'M');
     image.addData(url.href);

@@ -34,6 +34,24 @@ export const drawingTemplates = [
   ...approvedTemplates,
 ];
 
+export const shapeStamps = [
+  {
+    name: '丸',
+    fill: '#d8f2fd',
+    path: 'M80 275a180 180 0 1 0 360 0a180 180 0 1 0-360 0Z',
+  },
+  {
+    name: '四角',
+    fill: '#f9d0aa',
+    path: 'M80 95H440V455H80Z',
+  },
+  {
+    name: '三角',
+    fill: '#d3fcdb',
+    path: 'M260 107L454 443H66Z',
+  },
+];
+
 export function drawTemplate(canvas, template) {
   const ctx = canvas.getContext('2d');
   const width = 520;

@@ -48,10 +48,14 @@ const server = http.createServer((request, response) => {
       assert.equal(await page.locator('#draw-mode, .canvas-modes').count(), 0);
       const toolRail = page.locator('.studio-tool-rail');
       assert.deepEqual(await toolRail.locator('button').evaluateAll((buttons) => buttons.map((button) => button.id)),
-        ['move', 'pen', 'bucket', 'eraser', 'undo', 'open-color']);
+        ['move', 'pen', 'bucket', 'eraser', 'stamp', 'undo', 'open-color']);
       const move = toolRail.getByRole('button', { name: '移動', exact: true });
       assert.equal(await move.isDisabled(), true);
       const sheet = page.locator('#sheet');
+      assert.deepEqual(await sheet.evaluate((canvas) => ({
+        selectable: getComputedStyle(canvas).userSelect,
+        menuAllowed: canvas.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })),
+      })), { selectable: 'none', menuAllowed: false }, 'Drawing does not start native selection or open the context menu');
       const image = () => sheet.evaluate((canvas) => canvas.toDataURL());
       const pressed = () => page.locator('[aria-pressed="true"]').evaluateAll((buttons) => buttons.map((b) => b.id).filter((id) => ['pen', 'bucket', 'eraser', 'move'].includes(id)));
       const pixel = (x, y) => sheet.evaluate((canvas, [x, y]) => [...canvas.getContext('2d').getImageData(x, y, 1, 1).data], [x, y]);
@@ -392,12 +396,23 @@ const server = http.createServer((request, response) => {
       const overlapPixel = [Math.round(centers[0][0]), Math.round(centers[0][1])];
       const coral = [239, 102, 93, 255], violet = [152, 132, 203, 255];
       assert.deepEqual(await pixel(...overlapPixel), violet);
+      const stacked = await image();
+      for (const id of [ids[1], ids[0], ids[2], ids[1], ids[0]]) {
+        await click(...centers[0]);
+        assert.equal(await page.locator('#active-template').inputValue(), id, 'A tap cycles through all layers at that point');
+      }
+      assert.equal(await image(), stacked, 'Selection does not move or reorder the artwork');
+      await stroke(...centers[0], -62, 90);
+      assert.equal(await page.locator('#active-template').inputValue(), ids[0], 'Dragging keeps the covered template selected');
+      assert.notEqual(await image(), stacked, 'The covered template moves independently');
+      await page.locator('#undo').click();
+      assert.equal(await image(), stacked);
       await page.locator('#active-template').selectOption(ids[0]);
       assert.equal(await page.locator('[data-order="back"]').isDisabled(), true);
       assert.equal(await page.locator('[data-order="backward"]').isDisabled(), true);
       async function changeOrder(direction, expected, visibleColor) {
         const button = page.locator(`[data-order="${direction}"]`);
-        if (touch) await button.tap(); else await button.click();
+        await button.click();
         assert.equal(await page.locator('#active-template').inputValue(), ids[0], 'Reordering must keep the same template selected');
         assert.deepEqual(await page.locator('#active-template option').evaluateAll((options) => options.map((option) => option.value)), expected);
         assert.deepEqual(await pixel(...overlapPixel), visibleColor, 'The visible overlap must reflect the new order');
@@ -415,6 +430,37 @@ const server = http.createServer((request, response) => {
       await page.locator('#undo').click();
       assert.equal(await image(), inFront, 'Undo restores both stacking order and visible artwork');
       assert.equal(await page.locator('#active-template').inputValue(), ids[0]);
+
+      // All three stamps are independent of the fully used template allowance.
+      const stampPicker = page.locator('#stamp-picker');
+      const shapes = ['丸', '四角', '三角'];
+      const stampCenters = [[555, 590], [665, 590], [555, 690]];
+      for (const [i, shape] of shapes.entries()) {
+        await page.getByRole('button', { name: '図形スタンプ' }).click();
+        assert.deepEqual(await stampPicker.locator('.stamp-option').allTextContents(), shapes);
+        await stampPicker.getByRole('button', { name: shape, exact: true }).click();
+        await click(...stampCenters[i]);
+        assert.equal((await pixel(...stampCenters[i]))[3], 255, shape + ' appears at the tap');
+        assert.match(await page.locator('#choose-template').textContent(), /3 \/ 3/);
+      }
+      assert.equal(await page.locator('#active-template option').count(), 6);
+      const threeStamps = await image();
+      await click(665, 690);
+      assert.equal(await page.locator('#active-template option').count(), 7, 'The selected stamp can be used repeatedly');
+      await page.locator('#undo').click();
+      assert.equal(await image(), threeStamps);
+      await page.locator('#move').click();
+      await stroke(...stampCenters[2], -110, 0);
+      assert.equal((await pixel(...stampCenters[2]))[3], 0, 'A stamp can be moved after placement');
+      assert.equal((await pixel(445, 690))[3], 255);
+      await page.locator('#undo').click();
+      const draftWithStamps = await image();
+      await page.reload({ waitUntil: 'networkidle' });
+      await page.getByText('描きかけの絵を復元しました。', { exact: true }).waitFor();
+      assert.equal(await image(), draftWithStamps);
+      assert.match(await page.locator('#choose-template').textContent(), /3 \/ 3/);
+      assert.equal(await page.locator('#active-template option').count(), 6);
+      await page.locator('#move').click();
 
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
       if (output) {

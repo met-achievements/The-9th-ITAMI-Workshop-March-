@@ -10,9 +10,9 @@
       content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'none'; form-action 'none'"
     />
     <title>おえかき立体工房</title>
-    <link rel="stylesheet" href="style.css?v=19" />
+    <link rel="stylesheet" href="style.css?v=21" />
     <link rel="stylesheet" href="./ui-theme.css?v=3" />
-    <link rel="stylesheet" href="./studio-tools.css?v=2" />
+    <link rel="stylesheet" href="./studio-tools.css?v=3" />
     <link rel="stylesheet" href="./studio-flow.css?v=5" />
     <link rel="stylesheet" href="./drawing-time-guide.css?v=3" />
   </head>
@@ -105,6 +105,9 @@
                 <button type="button" id="eraser" class="studio-tool" aria-label="消しゴムを選ぶ" aria-pressed="false" aria-haspopup="dialog" aria-controls="brush-picker" aria-expanded="false">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 14 10-10 8 8-8 8H9l-6-6ZM8 9l8 8M13 20h9"/></svg><span>消しゴム</span>
                 </button>
+                <button type="button" id="stamp" class="studio-tool" aria-label="図形スタンプ" aria-pressed="false" aria-haspopup="dialog" aria-controls="stamp-picker">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><circle cx="6.5" cy="6.5" r="3.5"/><path d="M14 3h7v7h-7zM12 13l5 8H7z"/></svg><span>スタンプ</span>
+                </button>
                 <button type="button" id="undo" class="studio-tool" aria-label="ひとつ戻す" disabled>
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 4-5 5 5 5M3 9h11a6 6 0 0 1 0 12h-3"/></svg><span>戻す</span>
                 </button>
@@ -137,7 +140,7 @@
             </div>
           </div>
           <div id="template-controls" class="template-controls" hidden>
-              <label class="group-title" for="active-template">選んでいるテンプレート</label>
+              <label class="group-title" for="active-template">選んでいるもの</label>
               <select id="active-template"></select>
               <div class="layer-section">
                 <h3 class="group-title" id="layer-order-title">重なり順</h3>
@@ -213,6 +216,14 @@
       </p>
       <div id="template-options" class="template-options"></div>
     </dialog>
+    <dialog id="stamp-picker" aria-labelledby="stamp-title">
+      <div class="template-heading">
+        <h2 id="stamp-title">図形スタンプ</h2>
+        <button type="button" id="close-stamps">閉じる</button>
+      </div>
+      <p class="small">形を選んで、絵の好きなところに押してね。</p>
+      <div id="stamp-options" class="template-options"></div>
+    </dialog>
     <dialog id="settings">
       <form id="settings-form">
         <h2>店頭端末の設定</h2>
@@ -263,6 +274,6 @@
         </div>
       </form>
     </dialog>
-    <script src="studio.js?v=31" type="module"></script>
+    <script src="studio.js?v=33" type="module"></script>
   </body>
 </html>

@@ -1,7 +1,7 @@
 import { availableCardNumbers, cardInventory, prepareUpload, reserveCard, slotIds, submitDrawing, workshopFolder } from './upload.js?v=6';
 import { saveEventRounds } from './event-ranking.js';
-import { drawingTemplates } from './drawing-templates.js?v=3';
-import { templateLimit } from './template-composition.js?v=5';
+import { drawingTemplates } from './drawing-templates.js?v=5';
+import { templateLimit } from './template-composition.js?v=7';
 
 export const messageLimit = 4 * 1024 * 1024 + 4096;
 export const validId = /^[a-f\d]{32}$/;
@@ -265,7 +265,7 @@ export function createWorkshopSession({ token = '', saved, readToken, onToken = 
     const { action, value } = input ?? {};
     const allowed = {
       template: () => drawingTemplates.some((template) => template.name === value) && tools.templates < templateLimit,
-      move: () => typeof value === 'boolean' && tools.templates > 0,
+      move: () => typeof value === 'boolean' && (tools.templates > 0 || tools.canMove),
       color: () => validColor(value),
       width: () => validWidth(value),
       complete: () => tools.ink,
@@ -394,5 +394,5 @@ function validateTools(tools) {
       !Number.isInteger(tools.templates) || tools.templates < 0 || tools.templates > templateLimit ||
       typeof tools.moving !== 'boolean' || typeof tools.ink !== 'boolean') return null;
   const { color, width, templates, moving, ink } = tools;
-  return { color, width, templates, moving, ink };
+  return { color, width, templates, moving, ink, canMove: tools.canMove === true };
 }

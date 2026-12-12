@@ -6,7 +6,7 @@ const published = monitorUrl !== '/monitor';
 let hostTask;
 
 function startHostedPairing() {
-  hostTask ??= import('../pairing-host.js?v=5')
+  hostTask ??= import('../pairing-host.js?v=7')
     .then(({ createHost }) => createHost())
     .catch((error) => {
       hostTask = undefined;

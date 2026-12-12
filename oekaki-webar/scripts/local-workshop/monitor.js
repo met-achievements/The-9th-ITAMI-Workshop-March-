@@ -1,9 +1,9 @@
 import { createDrawingTimeGuide } from '../drawing-time-guide.js';
-import { drawTemplate, drawingTemplates } from '../drawing-templates.js?v=3';
+import { drawTemplate, drawingTemplates } from '../drawing-templates.js?v=5';
 import { drawingColors } from '../drawing-palette.js';
 import { publishedWorkLink, watchWorkshopWork } from '../work-catalog.js';
 import qrcode from '../vendor/workshop-qrcode.mjs';
-import { templateLimit } from '../template-composition.js?v=5';
+import { templateLimit } from '../template-composition.js?v=7';
 import { installCardPicker } from '../card-picker.js';
 
 const $ = (id) => document.getElementById(id);
@@ -268,7 +268,7 @@ function renderControls() {
   if (tools) {
     $('pc-template').disabled = tools.templates >= templateLimit;
     $('pc-template').textContent = 'テンプレートを追加（' + tools.templates + ' / ' + templateLimit + '）';
-    $('pc-move').disabled = !tools.templates;
+    $('pc-move').disabled = !tools.templates && !tools.canMove;
     $('pc-move').setAttribute('aria-pressed', tools.moving);
     $('pc-move-guide').hidden = !tools.moving || complete;
     $('pc-color').value = tools.color;

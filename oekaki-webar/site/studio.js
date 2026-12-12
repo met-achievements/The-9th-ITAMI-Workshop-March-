@@ -13,8 +13,8 @@ import {
   saveStaffToken,
 } from './upload.js?v=6';
 import { installCardPicker } from './card-picker.js';
-import { drawTemplate, drawingTemplates } from './drawing-templates.js?v=3';
-import { TemplateComposition, templateLimit } from './template-composition.js?v=5';
+import { drawTemplate, drawingTemplates, shapeStamps } from './drawing-templates.js?v=5';
+import { TemplateComposition, templateLimit } from './template-composition.js?v=7';
 import { readReceipt, saveReceipt } from './receipt.js?v=5';
 import { retryPendingRounds } from './event-ranking.js?v=2';
 import { showWorkshopPhase } from './studio-flow.js?v=1';
@@ -26,6 +26,7 @@ export const drawingTimeGuide = createDrawingTimeGuide();
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('sheet');
+const paper = canvas.closest('.paper');
 const ctx = canvas.getContext('2d', { willReadFrequently: true });
 const composition = new TemplateComposition(canvas, $('template-selection'));
 const settings = $('settings');
@@ -37,6 +38,7 @@ const moveTouches = new Map();
 const touchInput = window.matchMedia('(any-pointer: coarse)');
 const localPhone = document.documentElement.hasAttribute('data-local-phone');
 let drag = null, transformControl = null;
+let activeStamp;
 let color,
   tool = 'pen',
   pointer = null,
@@ -63,7 +65,8 @@ let lease = null,
   expiryTimer,
   editingSettings = false;
 
-export const drawingViewport = createDrawingViewport(canvas.parentElement, {
+paper.addEventListener('contextmenu', (event) => event.preventDefault());
+export const drawingViewport = createDrawingViewport(paper, {
   isEnabled: () => !busy && !$('tools').disabled && (localPhone || tool !== 'move'),
   onTouchStart: beginViewportTouch,
   onTouchEnd: endViewportTouch,
@@ -180,7 +183,10 @@ export const pairedDrawing = {
   tools() {
     const channels = /^#[a-f\d]{6}$/i.test(color) ? null : rgbChannels(color);
     const hex = channels ? '#' + channels.map((channel) => channel.toString(16).padStart(2, '0')).join('') : color;
-    return { color: hex, width: Number($('width').value), templates: composition.items.length, moving: tool === 'move', ink: hasInk };
+    return {
+      color: hex, width: Number($('width').value), templates: composition.templateCount,
+      canMove: composition.items.length > 0, moving: tool === 'move', ink: hasInk,
+    };
   },
   apply(action, value) {
     if (action === 'template') return addTemplate(drawingTemplates.find((template) => template.name === value));
@@ -196,13 +202,16 @@ export const pairedDrawing = {
     }
     return true;
   },
-  snapshot() { return { drawing: composition.snapshot(), nextId: composition.nextId, color, width: $('width').value, tool }; },
+  snapshot() {
+    return { drawing: composition.snapshot(), nextId: composition.nextId, color, width: $('width').value, tool, stampName: activeStamp?.name };
+  },
   restore(saved) {
     composition.restore(saved.drawing);
     composition.nextId = saved.nextId;
     color = saved.color;
     $('width').value = saved.width;
-    pickTool(saved.tool);
+    activeStamp = shapeStamps.find((stamp) => stamp.name === saved.stampName);
+    pickTool(saved.tool === 'stamp' && !activeStamp ? 'pen' : saved.tool);
     refresh();
   },
 };
@@ -276,7 +285,7 @@ function remember() {
 }
 function pickTool(name) {
   tool = name;
-  for (const id of ['pen', 'bucket', 'eraser', 'move']) $(id).setAttribute('aria-pressed', id === name);
+  for (const id of ['pen', 'bucket', 'eraser', 'move', 'stamp']) $(id).setAttribute('aria-pressed', id === name);
   canvas.dataset.tool = name;
   refreshGuide();
   syncBrushControls();
@@ -288,6 +297,7 @@ function syncBrushControls() {
   $('width-value').textContent = width + ' px';
   $('width-label').textContent = erasing ? '消しゴムの太さ' : 'ペンの太さ';
   $('current-brush').textContent = tool === 'move' ? '移動'
+    : tool === 'stamp' ? activeStamp.name + 'のスタンプ'
     : tool === 'bucket' ? 'ぬりつぶし' : (erasing ? '消しゴム' : 'ペン') + ' · ' + width + ' px';
   $('current-color').style.backgroundColor = color || '#342d2d';
   $('brush-title').textContent = !colorMixer.hidden ? '色をつくる'
@@ -347,24 +357,31 @@ for (const button of $('brush-options').children) button.onclick = () => {
 function refreshGuide() {
   const count = composition.items.length;
   $('gesture-guide').hidden = !count;
-  const message = tool === 'move'
+  const overlapGuide = count > 1 ? ' 重なったところは、押すたびに選び直せるよ。' : '';
+  const stampGuide = tool === 'stamp' ? activeStamp.name + 'を置きたい場所を押してね。' : '';
+  const message = stampGuide || (tool === 'move'
     ? (touchInput.matches
       ? '絵をタップして選ぼう。2本指でずらすと移動、開閉で拡大・縮小、ひねると回転。'
-      : '動かしたい絵をタップ。絵・角・上の丸をドラッグしてみよう。')
+      : '動かしたい絵を選ぼう。絵・角・上の丸をドラッグしてみよう。') + overlapGuide
     : count ? '並べるときは「移動」をタップ。色や模様も一緒に動くよ。'
-    : 'テンプレートを追加したら「移動」で並べよう。';
+    : 'テンプレートやスタンプは「移動」で並べよう。');
   $('canvas-guide').textContent = touchInput.matches && tool !== 'move'
     ? message + ' 2本指で描く場所を拡大・移動できるよ。'
     : message;
+  const phoneGuide = $('pan-guide');
+  if (phoneGuide) phoneGuide.textContent = stampGuide || (tool === 'move' && count > 1
+    ? '重なりはタップで切替'
+    : '2本指で移動・拡大縮小');
 }
 function refreshTemplates() {
   refreshGuide();
   const count = composition.items.length;
-  $('choose-template').textContent = `テンプレートを追加（${count} / ${templateLimit}）`;
-  $('template-help').textContent = count >= templateLimit
+  const templates = composition.templateCount;
+  $('choose-template').textContent = `テンプレートを追加（${templates} / ${templateLimit}）`;
+  $('template-help').textContent = templates >= templateLimit
     ? '3つまで追加できます。別のものを追加するときは、選んだテンプレートを削除してね。'
-    : `あと${templateLimit - count}つ追加できます。今の絵はそのまま残ります。同じ形も選べます。`;
-  for (const button of $('template-options').children) button.disabled = count >= templateLimit;
+    : `あと${templateLimit - templates}つ追加できます。今の絵はそのまま残ります。同じ形も選べます。`;
+  for (const button of $('template-options').children) button.disabled = templates >= templateLimit;
   $('template-controls').hidden = !count;
   const select = $('active-template');
   if ([...select.options].map((option) => option.value).join() !== composition.items.map((item) => item.id).join()) {
@@ -386,10 +403,11 @@ function refreshTemplates() {
   $('size-value').textContent = `${Math.round(active.scale * 100)}%`;
 }
 function addTemplate(template) {
-  if (!template || busy || pointer !== null || composition.items.length >= templateLimit) return false;
+  const count = composition.templateCount;
+  if (!template || busy || pointer !== null || count >= templateLimit) return false;
   remember();
   const { x, y, size } = drawingViewport.view;
-  const center = [0.5, 0.58, 0.42][composition.items.length] * size;
+  const center = [0.5, 0.58, 0.42][count] * size;
   composition.add(template, size < 1 ? { position: [x + center, y + center], scale: Math.min(0.55, size) } : undefined);
   refresh();
   drawingActivity();
@@ -397,24 +415,42 @@ function addTemplate(template) {
 }
 
 const templateDialog = $('templates');
+const stampDialog = $('stamp-picker');
 $('choose-template').onclick = () => {
   if (busy || pointer !== null) return;
   refreshTemplates();
   templateDialog.showModal();
 };
 $('close-templates').onclick = () => templateDialog.close();
-for (const template of drawingTemplates) {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'template-option';
-  const preview = document.createElement('canvas');
-  preview.width = preview.height = 160;
-  preview.setAttribute('aria-hidden', 'true');
-  drawTemplate(preview, template);
-  button.append(preview, template.name);
-  button.onclick = () => { if (addTemplate(template)) templateDialog.close(); };
-  $('template-options').append(button);
+$('stamp').onclick = () => {
+  if (busy || pointer !== null) return;
+  stampDialog.showModal();
+};
+$('close-stamps').onclick = () => stampDialog.close();
+
+function appendDesignOptions(options, className, designs, choose) {
+  for (const design of designs) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = className;
+    const preview = document.createElement('canvas');
+    preview.width = preview.height = 160;
+    preview.setAttribute('aria-hidden', 'true');
+    drawTemplate(preview, design);
+    button.append(preview, design.name);
+    button.onclick = () => choose(design);
+    options.append(button);
+  }
 }
+appendDesignOptions($('template-options'), 'template-option', drawingTemplates, (template) => {
+  if (addTemplate(template)) templateDialog.close();
+});
+appendDesignOptions($('stamp-options'), 'stamp-option', shapeStamps, (stamp) => {
+  activeStamp = stamp;
+  pickTool('stamp');
+  stampDialog.close();
+});
+
 for (const id of ['pen', 'bucket', 'eraser', 'move']) $(id).onclick = () => {
   if (busy || pointer !== null) return;
   pickTool(id);
@@ -643,10 +679,14 @@ function startMove(event, here) {
   if (touch) moveTouches.set(pointer, here);
   if (!item) return; // The second finger can start a gesture when the first lands on blank paper.
 
-  composition.activeId = item.id;
   const kind = handle ? (handle.id === 'rotate-handle' ? 'rotate' : 'resize') : 'move';
+  const cycleOnTap = kind === 'move' && item.id === composition.activeId;
+  composition.activeId = item.id;
   canvas.dataset.dragging = 'true';
-  drag = { kind, item, start: here, x: item.x, y: item.y, scale: item.scale, angle: item.angle, moved: false };
+  drag = { kind, item, start: here, x: item.x, y: item.y, scale: item.scale, angle: item.angle, moved: false, cycleOnTap };
+  if (kind === 'move') {
+    drag.tapRadius = (touch ? 8 : 4) * canvas.width / canvas.getBoundingClientRect().width;
+  }
   if (kind === 'rotate') drag.pointerAngle = Math.atan2(here[1] - item.y, here[0] - item.x);
   if (kind === 'resize') {
     const geometry = composition.geometry();
@@ -682,6 +722,13 @@ canvas.parentElement.onpointerdown = (event) => {
     startMove(event, here);
     return;
   }
+  if (tool === 'stamp') {
+    remember();
+    composition.addStamp(activeStamp, here, Math.max(0.2, 0.7 * drawingViewport.view.size));
+    refresh();
+    drawingActivity();
+    return;
+  }
   if (tool === 'bucket') {
     fillAt(here);
     return;
@@ -707,6 +754,8 @@ canvas.onpointermove = (event) => {
     }
   }
   if (drag) {
+    if (!drag.moved && drag.kind === 'move' &&
+        Math.hypot(next[0] - drag.start[0], next[1] - drag.start[1]) < drag.tapRadius) return;
     if (next[0] !== drag.start[0] || next[1] !== drag.start[1]) rememberDrag();
     if (drag.kind === 'rotate') {
       const angle = Math.atan2(next[1] - drag.y, next[0] - drag.x);
@@ -741,6 +790,10 @@ function finishStroke(event) {
   } else if (pointer !== event.pointerId) return;
   pointer = null;
   if (drag?.moved) drawingActivity();
+  else if (drag?.cycleOnTap && event.type === 'pointerup') {
+    const next = composition.nextHit(drag.start);
+    if (next) composition.activeId = next.id;
+  }
   if (!drag) composition.invalidateBounds();
   drag = null;
   delete canvas.dataset.dragging;
