@@ -357,14 +357,15 @@ for (const button of $('brush-options').children) button.onclick = () => {
 function refreshGuide() {
   const count = composition.items.length;
   $('gesture-guide').hidden = !count;
-  const overlapGuide = count > 1 ? ' 重なったところは、押すたびに選び直せるよ。' : '';
   const stampGuide = tool === 'stamp' ? activeStamp.name + 'を置きたい場所を押してね。' : '';
   const message = stampGuide || (tool === 'move'
-    ? (touchInput.matches
+    ? (count > 1
+      ? '重なった場所を押すたびに選び直せるよ。選んだ絵をドラッグで動かそう。'
+      : touchInput.matches
       ? '絵をタップして選ぼう。2本指でずらすと移動、開閉で拡大・縮小、ひねると回転。'
-      : '動かしたい絵を選ぼう。絵・角・上の丸をドラッグしてみよう。') + overlapGuide
+      : '動かしたい絵をタップ。絵・角・上の丸をドラッグしてみよう。')
     : count ? '並べるときは「移動」をタップ。色や模様も一緒に動くよ。'
-    : 'テンプレートやスタンプは「移動」で並べよう。');
+    : 'テンプレートを追加したら「移動」で並べよう。');
   $('canvas-guide').textContent = touchInput.matches && tool !== 'move'
     ? message + ' 2本指で描く場所を拡大・移動できるよ。'
     : message;
@@ -424,6 +425,7 @@ $('choose-template').onclick = () => {
 $('close-templates').onclick = () => templateDialog.close();
 $('stamp').onclick = () => {
   if (busy || pointer !== null) return;
+  if (templateDialog.open) templateDialog.close();
   stampDialog.showModal();
 };
 $('close-stamps').onclick = () => stampDialog.close();

@@ -1,4 +1,4 @@
-import { drawingViewport, observeDrawing, pairedDrawing, restoreDrawingImage } from '../studio.js?v=33';
+import { drawingViewport, observeDrawing, pairedDrawing, restoreDrawingImage } from '../studio.js?v=34';
 import { installCardPicker } from '../card-picker.js';
 import { openDrawingDraft } from '../drawing-draft.js?v=2';
 import { showWorkshopPhase } from '../studio-flow.js?v=1';
@@ -72,7 +72,7 @@ for (const id of ['pen', 'eraser']) {
   for (const attribute of ['aria-haspopup', 'aria-controls', 'aria-expanded']) $(id).removeAttribute(attribute);
 }
 paperSlot.insertAdjacentHTML('beforebegin', `
-  <div class="local-zoom" aria-label="絵の表示範囲">
+  <div class="local-zoom" role="group" aria-label="絵の表示範囲と図形の道具">
     <button type="button" id="zoom-out" aria-label="縮小">−</button>
     <output id="local-zoom-value" aria-label="拡大率">100%</output>
     <button type="button" id="zoom-in" aria-label="拡大">＋</button>
@@ -80,6 +80,11 @@ paperSlot.insertAdjacentHTML('beforebegin', `
     <span id="pan-guide">2本指で移動・拡大縮小</span>
   </div>
 `);
+const moveTool = $('move');
+moveTool.classList.remove('studio-tool');
+moveTool.querySelector('svg').remove();
+$('stamp').textContent = 'スタンプ';
+$('zoom-fit').after(moveTool, $('stamp'));
 $('studio-title').insertAdjacentHTML('afterend', '<div class="local-card-controls"><strong id="local-card" class="local-card-number" role="status">作品番号 未確定</strong></div>');
 const cardButton = $('choose-studio-card');
 document.querySelector('.local-card-controls').append(cardButton);

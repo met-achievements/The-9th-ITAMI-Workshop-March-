@@ -617,6 +617,11 @@ dialog p {
   margin: 0;
   font-size: clamp(1rem, 4vw, 1.45rem);
 }
+.template-heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
 .template-options {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));

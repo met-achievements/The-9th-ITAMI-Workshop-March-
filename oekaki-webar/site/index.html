@@ -10,9 +10,9 @@
       content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'none'; form-action 'none'"
     />
     <title>おえかき立体工房</title>
-    <link rel="stylesheet" href="style.css?v=21" />
+    <link rel="stylesheet" href="style.css?v=22" />
     <link rel="stylesheet" href="./ui-theme.css?v=3" />
-    <link rel="stylesheet" href="./studio-tools.css?v=3" />
+    <link rel="stylesheet" href="./studio-tools.css?v=4" />
     <link rel="stylesheet" href="./studio-flow.css?v=5" />
     <link rel="stylesheet" href="./drawing-time-guide.css?v=3" />
   </head>
@@ -104,9 +104,6 @@
                 </button>
                 <button type="button" id="eraser" class="studio-tool" aria-label="消しゴムを選ぶ" aria-pressed="false" aria-haspopup="dialog" aria-controls="brush-picker" aria-expanded="false">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 14 10-10 8 8-8 8H9l-6-6ZM8 9l8 8M13 20h9"/></svg><span>消しゴム</span>
-                </button>
-                <button type="button" id="stamp" class="studio-tool" aria-label="図形スタンプ" aria-pressed="false" aria-haspopup="dialog" aria-controls="stamp-picker">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><circle cx="6.5" cy="6.5" r="3.5"/><path d="M14 3h7v7h-7zM12 13l5 8H7z"/></svg><span>スタンプ</span>
                 </button>
                 <button type="button" id="undo" class="studio-tool" aria-label="ひとつ戻す" disabled>
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 4-5 5 5 5M3 9h11a6 6 0 0 1 0 12h-3"/></svg><span>戻す</span>
@@ -209,7 +206,10 @@
     <dialog id="templates" aria-labelledby="template-title">
       <div class="template-heading">
         <h2 id="template-title">テンプレートを追加</h2>
-        <button type="button" id="close-templates">閉じる</button>
+        <div class="template-heading-actions">
+          <button type="button" id="stamp" aria-label="図形スタンプ" aria-pressed="false" aria-haspopup="dialog" aria-controls="stamp-picker">図形スタンプ</button>
+          <button type="button" id="close-templates">閉じる</button>
+        </div>
       </div>
       <p id="template-help" class="small" role="status">
         同じキャンバスに3つまで追加できます。今の絵はそのまま残ります。
@@ -274,6 +274,6 @@
         </div>
       </form>
     </dialog>
-    <script src="studio.js?v=33" type="module"></script>
+    <script src="studio.js?v=34" type="module"></script>
   </body>
 </html>

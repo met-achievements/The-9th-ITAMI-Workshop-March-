@@ -111,11 +111,12 @@ html[data-local-phone][data-phase='studio'] .drawing-stage .paper {
   gap: 4px;
 }
 .local-zoom button { min-height: 40px; min-width: 44px; padding: 0 5px; font-size: .8rem; }
+.local-zoom button[aria-pressed='true'] { border-color: var(--button); background: var(--button); color: var(--button-ink); }
 .local-zoom output { min-width: 4ch; text-align: center; font-variant-numeric: tabular-nums; font-size: .8rem; }
 #pan-guide { margin-left: 3px; font-size: .74rem; color: var(--muted); }
 html[data-local-phone][data-phase='studio'] .studio-tool-rail {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 3px;
   padding: 2px;
   margin: 0;
@@ -144,12 +145,8 @@ html[data-local-phone] .studio-tool-rail button {
   z-index: 1;
 }
 #end-phone-status:empty { display: none; }
-@media (max-width: 370px) {
+@media (max-width: 515px) {
   #pan-guide { display: none; }
-  .drawing-stage:has(#sheet[data-tool='stamp']) #pan-guide {
-    display: inline;
-    line-height: 1.2;
-  }
 }
 @media (orientation: landscape) and (max-height: 500px) {
   html[data-local-phone] .bar .brand-logo { width: 86px; }

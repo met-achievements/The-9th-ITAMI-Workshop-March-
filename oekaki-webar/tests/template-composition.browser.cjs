@@ -48,7 +48,7 @@ const server = http.createServer((request, response) => {
       assert.equal(await page.locator('#draw-mode, .canvas-modes').count(), 0);
       const toolRail = page.locator('.studio-tool-rail');
       assert.deepEqual(await toolRail.locator('button').evaluateAll((buttons) => buttons.map((button) => button.id)),
-        ['move', 'pen', 'bucket', 'eraser', 'stamp', 'undo', 'open-color']);
+        ['move', 'pen', 'bucket', 'eraser', 'undo', 'open-color']);
       const move = toolRail.getByRole('button', { name: '移動', exact: true });
       assert.equal(await move.isDisabled(), true);
       const sheet = page.locator('#sheet');
@@ -436,6 +436,7 @@ const server = http.createServer((request, response) => {
       const shapes = ['丸', '四角', '三角'];
       const stampCenters = [[555, 590], [665, 590], [555, 690]];
       for (const [i, shape] of shapes.entries()) {
+        await page.locator('#choose-template').click();
         await page.getByRole('button', { name: '図形スタンプ' }).click();
         assert.deepEqual(await stampPicker.locator('.stamp-option').allTextContents(), shapes);
         await stampPicker.getByRole('button', { name: shape, exact: true }).click();
