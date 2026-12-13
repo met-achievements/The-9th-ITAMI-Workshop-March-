@@ -121,7 +121,6 @@ $('receipt').innerHTML = `
     <p id="end-phone-status" role="status"></p>
     <img id="local-finished-image" alt="完成したおえかき">
     <div class="actions">
-      <a id="local-play" class="button primary" hidden>クリスマス工房で遊ぶ</a>
       <a id="local-work" class="button" hidden>作品を開く</a>
       <a id="local-scan" class="button primary" hidden>カードにかざす</a>
       <a id="local-download" class="button" download="おえかき.png">絵をPNGで保存</a>
@@ -229,20 +228,21 @@ function showCompleted(image, preview) {
     saveRankingRelay(number, session, writer, published ? { peerId, secret } : undefined);
     saveReceipt(number, '', preview);
     if (!preview) finished.decode().then(() => saveReceipt(number, '', finished)).catch(() => {});
-    const work = siteRoot + 'v/?id=' + number + '&view=3d';
+    const work = siteRoot + 'v/?id=' + number + '&view=3d&paired=1';
     $('local-work').href = work;
-    $('local-play').href = work + '&play=1';
-    $('local-work').hidden = $('local-play').hidden = false;
+    $('local-work').hidden = false;
     $('local-scan').href = publishedWorkLink(number, 'ar', { paired: published });
     endPhone.hidden = phoneEnded;
     if (phoneEnded) endPhoneStatus.textContent = 'PCとの接続を終了しました。';
+    $('local-result-note').textContent = '待っている間は、PCのクリスマス工房で遊べます。';
+    $('local-result-note').hidden = false;
     stopWorkWatch = watchWorkshopWork(number, workSource, (state) => {
       const ready = state === 'ready';
       $('local-result-title').textContent = ready ? '立体ができました！' : state === 'failed' ? '立体化の確認が必要です' : '絵が完成しました';
       $('local-scan').hidden = !ready;
-      $('local-play').hidden = state === 'failed' || ready;
-      $('local-result-note').textContent = ready ? 'カメラでPCのQRコードか作品カードを映してください。' : '作品番号をスタッフに伝えてください。';
-      $('local-result-note').hidden = state !== 'ready' && state !== 'failed';
+      $('local-result-note').textContent = ready ? 'カメラでPCのQRコードか作品カードを映してください。'
+        : state === 'failed' ? '作品番号をスタッフに伝えてください。'
+          : '待っている間は、PCのクリスマス工房で遊べます。';
     });
   } else {
     $('local-result').querySelector('h1').textContent = '絵をPNGで保存できます';

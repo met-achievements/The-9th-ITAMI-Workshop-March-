@@ -5,6 +5,8 @@ import { publishedWorkLink, watchWorkshopWork } from '../work-catalog.js';
 import qrcode from '../vendor/workshop-qrcode.mjs';
 import { templateLimit } from '../template-composition.js?v=7';
 import { installCardPicker } from '../card-picker.js';
+import { personalBests, queueRound, retryPendingRounds, syncEventRounds } from '../event-ranking.js?v=2';
+import { saveRankingRelay } from '../receipt.js?v=6';
 
 const $ = (id) => document.getElementById(id);
 const host = document.body.hasAttribute('data-published-monitor') ? (window.parent === window ? null : window.parent.workshopPairing) : undefined;
@@ -259,6 +261,7 @@ let sendingControl = false;
 let localControlError = '';
 let watchingWork = '';
 let stopWorkWatch;
+let workState = 'pending';
 
 function renderControls() {
   const { tools, connected, complete, control, controlError } = state;
@@ -345,6 +348,9 @@ function renderWork() {
   if (watchingWork === work) return;
   watchingWork = work;
   stopWorkWatch?.();
+  workState = 'pending';
+  gameButton.hidden = !accepted;
+  gameStatus.hidden = true;
   if (!accepted) return;
   const title = $('pc-work-title');
   const link = $('pc-work-link');
@@ -354,6 +360,10 @@ function renderWork() {
   $('pc-work-card').textContent = card + '番';
   qr.hidden = guide.hidden = link.hidden = true;
   stopWorkWatch = watchWorkshopWork(card, workSource, (state) => {
+    workState = state;
+    gameButton.hidden = state !== 'pending';
+    if (gameButton.hidden) gameStatus.hidden = true;
+    if (gameDialog.open) sendGameState();
     const ready = state === 'ready';
     title.textContent = ready ? '立体ができました！' : state === 'failed' ? '立体化の確認が必要です' : '絵を立体にしています';
     if (ready) {
@@ -366,3 +376,82 @@ function renderWork() {
     qr.hidden = guide.hidden = link.hidden = !ready;
   });
 }
+
+const gameButton = $('pc-play');
+const gameStatus = $('pc-game-status');
+const gameDialog = $('pc-game');
+const gameFrame = $('pc-game-frame');
+let rankingRelay = null;
+
+function sendGameMessage(type, data = {}) {
+  gameFrame.contentWindow?.postMessage({ type: 'oekaki-wait-game:' + type, ...data }, location.origin);
+}
+
+function sendGameState() {
+  sendGameMessage('state', { state: workState });
+}
+
+async function refreshGameRanking() {
+  try {
+    const rounds = await syncEventRounds(rankingRelay);
+    sendGameMessage('ranking', {
+      scores: personalBests(rounds),
+      recorded: rounds.filter((round) => round.card === state.card).map((round) => round.id),
+    });
+  } catch (error) {
+    sendGameMessage('ranking-error', {
+      message: error instanceof TypeError ? '通信が戻ると自動で更新します。' : error.message,
+    });
+  }
+}
+
+gameButton.addEventListener('click', async () => {
+  gameButton.disabled = true;
+  gameStatus.hidden = true;
+  try {
+    if (!host && !rankingRelay) {
+      const { writer } = await (await pcAction('ranking-access')).json();
+      rankingRelay = { session, card: state.card, writer };
+      saveRankingRelay(state.card, session, writer);
+    }
+    if (gameButton.hidden || gameDialog.open) return;
+    if (!gameFrame.hasAttribute('src')) {
+      const url = new URL('../christmas-game/', import.meta.url);
+      url.search = new URLSearchParams({ embedded: '1', id: state.card });
+      gameFrame.src = url.href;
+    }
+    gameDialog.showModal();
+    sendGameState();
+  } catch (error) {
+    gameStatus.textContent = error.message;
+    gameStatus.hidden = false;
+  } finally {
+    gameButton.disabled = false;
+  }
+});
+
+gameDialog.addEventListener('close', () => {
+  sendGameMessage('closed');
+  if (gameButton.hidden) $('pc-work-title').focus();
+});
+window.addEventListener('message', (event) => {
+  if (event.origin !== location.origin || event.source !== gameFrame.contentWindow) return;
+  if (event.data?.type === 'oekaki-wait-game:connected') {
+    sendGameMessage('drawing', { drawing: { card: state.card, image: state.image } });
+    sendGameState();
+    refreshGameRanking();
+  }
+  if (event.data?.type === 'oekaki-wait-game:refresh-ranking') refreshGameRanking();
+  if (event.data?.type === 'oekaki-wait-game:round') {
+    queueRound({ ...event.data.round, card: state.card });
+    refreshGameRanking();
+  }
+  if (event.data?.type === 'oekaki-wait-game:show-work' && workState !== 'pending' && gameDialog.open) {
+    gameDialog.close();
+  }
+});
+const retryGameRanking = () => gameDialog.open ? refreshGameRanking() : retryPendingRounds();
+window.addEventListener('online', retryGameRanking);
+window.setInterval(() => {
+  if (!document.hidden) retryGameRanking();
+}, 30000);

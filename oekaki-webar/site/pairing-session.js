@@ -366,6 +366,11 @@ export function createWorkshopSession({ token = '', saved, readToken, onToken = 
     },
     staff(session, action, input) {
       if (session !== drawing.id) return reply(410);
+      if (action === 'ranking-access') {
+        const access = rankingSessions.get(session);
+        return access?.expires > Date.now()
+          ? reply(200, { writer: access.writer }) : reply(403, 'この作品の会場ランキングを開けません。');
+      }
       if (action === 'number') return chooseNumber(drawing, input?.card);
       if (action === 'register') return registerCard(drawing, input);
       if (action === 'import') return importDrawing(drawing, input);

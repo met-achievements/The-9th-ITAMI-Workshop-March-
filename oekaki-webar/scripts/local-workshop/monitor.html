@@ -3,13 +3,13 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; img-src 'self' data:; object-src 'none'; base-uri 'none'">
     <title>おえかき立体工房 | スマホ接続</title>
     <link rel="stylesheet" href="/style.css">
     <link rel="stylesheet" href="/ui-theme.css">
     <link rel="stylesheet" href="/drawing-time-guide.css">
     <link rel="stylesheet" href="/_local/monitor.css?v=3">
-    <script type="module" src="/_local/monitor.js?v=7"></script>
+    <script type="module" src="/_local/monitor.js?v=8"></script>
   </head>
   <body data-session="{{session}}" data-monitor-key="{{monitorKey}}" data-has-token="{{hasToken}}">
     <header class="bar monitor-header">
@@ -69,8 +69,10 @@
           </fieldset>
           <p id="pc-tool-status" role="status">スマホの接続を待っています。</p>
           <section id="pc-work" hidden aria-labelledby="pc-work-title">
-            <h2 id="pc-work-title" role="status">絵を立体にしています</h2>
+            <h2 id="pc-work-title" role="status" tabindex="-1">絵を立体にしています</h2>
             <p id="pc-work-card"></p>
+            <button id="pc-play" class="primary" type="button" aria-haspopup="dialog" hidden>クリスマス工房で遊ぶ</button>
+            <p id="pc-game-status" role="status" hidden></p>
             <img id="pc-work-qr" alt="立体作品を開くQRコード" hidden>
             <p id="pc-work-guide" hidden>スマホの「カードにかざす」から、このQRを映してください。</p>
             <a id="pc-work-link" class="button" hidden>作品を見る</a>
@@ -110,6 +112,12 @@
         <button type="button" id="pc-close-templates">閉じる</button>
       </div>
       <div id="pc-template-options"></div>
+    </dialog>
+    <dialog id="pc-game" class="wait-game-dialog" aria-label="クリスマス工房">
+      <form method="dialog" class="wait-game-toolbar">
+        <button type="submit">絵の画面に戻る</button>
+      </form>
+      <iframe id="pc-game-frame" title="クリスマス工房のミニゲーム"></iframe>
     </dialog>
   </body>
 </html>

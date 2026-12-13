@@ -10,7 +10,8 @@ const markerButton = $('show-marker');
 const markerDialog = $('marker-dialog');
 const receptionMenu = $('reception-menu');
 const query = new URLSearchParams(location.search);
-const fromReceipt = query.get('play') === '1';
+const pairedPhone = query.get('paired') === '1';
+const fromReceipt = !pairedPhone && query.get('play') === '1';
 const rankingRelay = readReceipt() === slot ? readRankingRelay(slot) : null;
 const eventStation = slot && (Boolean(storedToken()) || readReceipt() === slot);
 let gameDrawing = slot ? readGameDrawing(slot) : null;
@@ -50,7 +51,7 @@ function updateWaitingGame(work) {
     gameFrame.removeAttribute('src');
   }
   generationState = state;
-  gameButton.hidden = state !== 'pending' || (!work && !fromReceipt);
+  gameButton.hidden = pairedPhone || state !== 'pending' || (!work && !fromReceipt);
   if (openOnce && !gameButton.hidden) {
     openOnce = false;
     openWaitingGame();

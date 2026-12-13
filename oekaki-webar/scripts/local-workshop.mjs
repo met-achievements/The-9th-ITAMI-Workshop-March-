@@ -131,8 +131,8 @@ const server = createServer(async (request, response) => {
       if (!isPc || request.headers['x-monitor-key'] !== monitorKey) return respond(response, active ? 403 : 410);
       if (!active) return respond(response, 410);
       const action = route.slice('/_local/'.length);
-      if (!route.startsWith('/_local/') || !['new', 'reset', 'register', 'import', 'control', 'number'].includes(action)) return respond(response, 404);
-      const body = ['new', 'reset'].includes(action) ? undefined : await readJson(request);
+      if (!route.startsWith('/_local/') || !['new', 'reset', 'register', 'import', 'control', 'number', 'ranking-access'].includes(action)) return respond(response, 404);
+      const body = ['new', 'reset', 'ranking-access'].includes(action) ? undefined : await readJson(request);
       return reply(response, await room.staff(session, action, body));
     }
     if (request.method !== 'GET') return respond(response, 405);
