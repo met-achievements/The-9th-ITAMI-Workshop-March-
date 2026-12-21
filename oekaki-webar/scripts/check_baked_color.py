@@ -4,6 +4,10 @@ import json
 import struct
 
 
+class BakeColorMismatch(ValueError):
+    """The baked texture did not reproduce the source vertex colors."""
+
+
 class MeshGLB:
     def __init__(self, data):
         json_length = struct.unpack_from("<I", data, 12)[0]
@@ -63,7 +67,10 @@ def verify_bake(vertex_glb, texture_glb):
     areas = np.linalg.norm(np.cross(triangles[:, 1] - triangles[:, 0],
                                     triangles[:, 2] - triangles[:, 0]), axis=1)
     mean_error = np.average(error, weights=areas)
-    if not np.isfinite(mean_error) or mean_error > 0.035 or np.average(error > 0.17, weights=areas) > 0.05:
-        raise ValueError(f"焼き込み後のテクスチャが元の色と一致しません (mean error {mean_error:.4f})")
-    print(f"Verified embedded {width}x{height} base color against the source (mean error {mean_error:.4f})",
+    high_error_area = np.average(error > 0.17, weights=areas)
+    if not np.isfinite(mean_error) or mean_error > 0.035 or high_error_area > 0.05:
+        raise BakeColorMismatch(f"焼き込み後のテクスチャが元の色と一致しません "
+                                f"(mean error {mean_error:.4f}, high error area {high_error_area:.2%})")
+    print(f"Verified embedded {width}x{height} base color against the source "
+          f"(mean error {mean_error:.4f}, high error area {high_error_area:.2%})",
           flush=True)

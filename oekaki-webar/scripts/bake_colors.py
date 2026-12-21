@@ -1,4 +1,5 @@
 """Blender batch script for the opaque, vertex-colored mesh exported by TripoSR."""
+import argparse
 import math
 import sys
 from pathlib import Path
@@ -6,7 +7,7 @@ from pathlib import Path
 import bpy
 
 
-def bake(source, output):
+def bake(source, output, island_margin=0.012):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=str(source))
     objects = [obj for obj in bpy.context.scene.objects if obj.type == "MESH"]
@@ -27,7 +28,7 @@ def bake(source, output):
     mesh.uv_layers.new(name="BaseColorUV")
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.012,
+    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=island_margin,
                              margin_method="FRACTION", scale_to_bounds=True)
     bpy.ops.object.mode_set(mode="OBJECT")
 
@@ -72,5 +73,9 @@ def bake(source, output):
 
 
 if __name__ == "__main__":
-    source, destination = sys.argv[sys.argv.index("--") + 1:]
-    bake(Path(source).resolve(), Path(destination).resolve())
+    parser = argparse.ArgumentParser()
+    parser.add_argument("source", type=Path)
+    parser.add_argument("destination", type=Path)
+    parser.add_argument("--island-margin", type=float, default=0.012)
+    args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
+    bake(args.source.resolve(), args.destination.resolve(), args.island_margin)
