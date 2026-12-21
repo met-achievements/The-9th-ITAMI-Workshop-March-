@@ -6,12 +6,13 @@ import struct
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from check_baked_color import MeshGLB, verify_bake
+from check_baked_color import BakeColorMismatch, MeshGLB, verify_bake
 from color_space import (COLOR_ENCODING, COLOR_KEY, color_encoding, correct_legacy_texture,
                          linearize_vertex_colors, mark_corrected_color, read_glb, write_glb)
 from texture import bake_color_glb, correct_model_colors, has_baked_color, needs_color_correction
@@ -119,8 +120,54 @@ class ColorSpaceTests(unittest.TestCase):
     def test_verifier_rejects_old_washed_out_color_and_accepts_correct_srgb(self):
         linear = linearize_vertex_colors(fixture())
         verify_bake(linear, fixture(textured=True))
-        with self.assertRaisesRegex(ValueError, "一致しません"):
+        with self.assertRaisesRegex(BakeColorMismatch, "一致しません"):
             verify_bake(linear, fixture((248, 170, 163), textured=True))
+
+    def test_color_check_retries_only_failed_bake_with_smaller_margin(self):
+        raw = fixture()
+        good = fixture(textured=True)
+        bad = fixture((248, 170, 163), textured=True)
+        cases = [
+            ("normal", [good], ["0.012"], True),
+            ("recovered", [bad, good], ["0.012", "0.003"], True),
+            ("still failed", [bad, bad], ["0.012", "0.003"], False),
+        ]
+        for name, results, expected_margins, succeeds in cases:
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as directory:
+                destination = Path(directory) / "model.glb"
+                destination.write_bytes(b"previous model")
+                pending = iter(results)
+                margins = []
+
+                def fake_blender(command, *, check):
+                    self.assertTrue(check)
+                    source, output, option, margin = command[-4:]
+                    self.assertEqual(Path(source).read_bytes(), linearize_vertex_colors(raw))
+                    self.assertEqual(option, "--island-margin")
+                    margins.append(margin)
+                    Path(output).write_bytes(next(pending))
+
+                with patch("texture.subprocess.run", side_effect=fake_blender):
+                    if succeeds:
+                        bake_color_glb(raw, destination)
+                        self.assertEqual(destination.read_bytes(), mark_corrected_color(good))
+                    else:
+                        with self.assertRaises(BakeColorMismatch):
+                            bake_color_glb(raw, destination)
+                        self.assertEqual(destination.read_bytes(), b"previous model")
+                self.assertEqual(margins, expected_margins)
+
+    def test_invalid_output_is_not_retried(self):
+        def fake_blender(command, *, check):
+            Path(command[-3]).write_bytes(b"invalid output")
+
+        with tempfile.TemporaryDirectory() as directory:
+            destination = Path(directory) / "model.glb"
+            with patch("texture.subprocess.run", side_effect=fake_blender) as blender:
+                with self.assertRaisesRegex(ValueError, "有効なテクスチャ付きGLB"):
+                    bake_color_glb(fixture(), destination)
+                blender.assert_called_once()
+            self.assertFalse(destination.exists())
 
     def test_correct_new_bake_is_marked_without_changing_its_texture(self):
         raw = fixture(textured=True)
