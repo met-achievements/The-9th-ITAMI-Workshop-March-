@@ -48,9 +48,11 @@ const server = http.createServer((request, response) => {
       assert.equal(await page.locator('#draw-mode, .canvas-modes').count(), 0);
       const toolRail = page.locator('.studio-tool-rail');
       assert.deepEqual(await toolRail.locator('button').evaluateAll((buttons) => buttons.map((button) => button.id)),
-        ['move', 'pen', 'bucket', 'eraser', 'undo', 'open-color']);
+        ['move', 'pen', 'bucket', 'eraser', 'undo', 'redo', 'open-color']);
       const move = toolRail.getByRole('button', { name: '移動', exact: true });
+      const redo = toolRail.getByRole('button', { name: 'やり直し', exact: true });
       assert.equal(await move.isDisabled(), true);
+      assert.equal(await redo.isDisabled(), true);
       const sheet = page.locator('#sheet');
       assert.deepEqual(await sheet.evaluate((canvas) => ({
         selectable: getComputedStyle(canvas).userSelect,
@@ -132,8 +134,16 @@ const server = http.createServer((request, response) => {
       await stroke(65, 160, 100, 0);
       assert.equal((await pixel(100, 176))[3], 255);
       assert.equal((await pixel(100, 181))[3], 0);
+      const bothStrokes = await image();
       await page.locator('#undo').click();
       assert.equal(await image(), thinStroke);
+      await page.locator('#undo').click();
+      await redo.click();
+      assert.equal(await image(), thinStroke);
+      await redo.click();
+      assert.equal(await image(), bothStrokes);
+      assert.equal(await redo.isDisabled(), true);
+      await page.locator('#undo').click();
       await page.locator('#undo').click();
       await page.locator('#pen').click();
       await page.keyboard.press('Escape');
@@ -144,6 +154,7 @@ const server = http.createServer((request, response) => {
 
       // An existing drawing survives additions, and the drawing tool stays selected.
       await stroke(45, 45, 50, 0);
+      assert.equal(await redo.isDisabled(), true, 'A new stroke clears redo history');
       const freehand = await pixel(60, 45);
       assert.equal(freehand[3], 255);
       await add();
@@ -361,10 +372,13 @@ const server = http.createServer((request, response) => {
       // Removal frees a slot; undo restores all three templates and their paint.
       await page.locator('#remove-template').click();
       assert.equal(await page.locator('#active-template option').count(), 2);
+      const afterRemoval = await image();
       await page.locator('#undo').click();
       assert.equal(await page.locator('#active-template option').count(), 3);
       assert.equal(await image(), composed);
-      await page.locator('#remove-template').click();
+      await redo.click();
+      assert.equal(await page.locator('#active-template option').count(), 2);
+      assert.equal(await image(), afterRemoval);
       await add(0);
       assert.equal(await page.locator('#active-template option').count(), 3);
 
@@ -379,6 +393,7 @@ const server = http.createServer((request, response) => {
       await page.reload({ waitUntil: 'networkidle' });
       await page.locator('#start-workshop').click();
       await page.locator('#begin-drawing').click();
+      const blank = await image();
       const centers = [[0.32 * 768, 0.58 * 768], [0.70 * 768, 0.58 * 768], [0.50 * 768, 0.28 * 768]];
       const paints = ['coral', 'sky', 'violet'];
       for (let i = 0; i < 3; i++) {
@@ -427,9 +442,22 @@ const server = http.createServer((request, response) => {
       await changeOrder('front', [ids[1], ids[2], ids[0]], coral);
       const inFront = await image();
       await changeOrder('back', ids, violet);
-      await page.locator('#undo').click();
+      const inBack = await image();
+      const undo = page.locator('#undo');
+      await undo.click();
       assert.equal(await image(), inFront, 'Undo restores both stacking order and visible artwork');
       assert.equal(await page.locator('#active-template').inputValue(), ids[0]);
+
+      const editsInFront = 12;
+      for (let i = 0; i < editsInFront; i++) await undo.click({ timeout: 3000 });
+      assert.equal(await undo.isDisabled(), true);
+      assert.equal(await image(), blank, 'Undo reaches the original canvas beyond eight edits');
+      for (let i = 0; i <= editsInFront; i++) await redo.click({ timeout: 3000 });
+      assert.equal(await redo.isDisabled(), true);
+      assert.equal(await image(), inBack, 'Redo restores all thirteen edits');
+      await undo.click();
+      assert.equal(await image(), inFront);
+      await chooseTool('move');
 
       // All three stamps are independent of the fully used template allowance.
       const stampPicker = page.locator('#stamp-picker');
@@ -448,7 +476,12 @@ const server = http.createServer((request, response) => {
       const threeStamps = await image();
       await click(665, 690);
       assert.equal(await page.locator('#active-template option').count(), 7, 'The selected stamp can be used repeatedly');
-      await page.locator('#undo').click();
+      const fourStamps = await image();
+      await undo.click();
+      assert.equal(await image(), threeStamps);
+      await redo.click();
+      assert.equal(await image(), fourStamps, 'Redo restores the stamp');
+      await undo.click();
       assert.equal(await image(), threeStamps);
       await page.locator('#move').click();
       await stroke(...stampCenters[2], -110, 0);

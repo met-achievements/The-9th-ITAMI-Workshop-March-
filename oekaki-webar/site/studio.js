@@ -15,6 +15,7 @@ import {
 import { installCardPicker } from './card-picker.js';
 import { drawTemplate, drawingTemplates, shapeStamps } from './drawing-templates.js?v=5';
 import { TemplateComposition, templateLimit } from './template-composition.js?v=8';
+import { DrawingHistory } from './drawing-history.js';
 import { readReceipt, saveReceipt } from './receipt.js?v=5';
 import { retryPendingRounds } from './event-ranking.js?v=2';
 import { showWorkshopPhase } from './studio-flow.js?v=1';
@@ -29,11 +30,11 @@ const canvas = $('sheet');
 const paper = canvas.closest('.paper');
 const ctx = canvas.getContext('2d', { willReadFrequently: true });
 const composition = new TemplateComposition(canvas, $('template-selection'));
+const history = new DrawingHistory(composition);
 const settings = $('settings');
 const brushPicker = $('brush-picker');
 const colorMixer = $('color-mixer');
 const colorSliders = [$('color-hue'), $('color-saturation'), $('color-lightness')];
-const history = [];
 const minimumScale = 0.2;
 const sizeInputs = { 'template-size': 'scale', 'stamp-width': 'stretchX', 'stamp-height': 'stretchY' };
 const moveTouches = new Map();
@@ -227,6 +228,7 @@ export const pairedDrawing = {
 
 export function restoreDrawingImage(image) {
   composition.importImage(image);
+  history.clearRedo();
   transformControl = null;
   upload = null;
   refresh();
@@ -234,7 +236,7 @@ export function restoreDrawingImage(image) {
 }
 
 function beginViewportTouch(id) {
-  viewportTouch = { id, history: history.slice(), activeId: composition.activeId, upload };
+  viewportTouch = { id, historyCheckpoint: history.checkpoint(), activeId: composition.activeId, upload };
 }
 
 function endViewportTouch(id, cancel = false) {
@@ -246,9 +248,7 @@ function endViewportTouch(id, cancel = false) {
     return;
   }
 
-  if (touched.snapshot) {
-    composition.restore(touched.snapshot);
-    history.splice(0, history.length, ...touched.history);
+  if (history.cancel(touched.historyCheckpoint)) {
     upload = touched.upload;
     transformControl = null;
   }
@@ -278,15 +278,13 @@ function refresh() {
   }
   $('hint').hidden = hasInk;
   $('send').disabled = !hasInk || busy || Boolean(submittedCard);
-  $('undo').disabled = !history.length;
+  $('undo').disabled = !history.canUndo;
+  $('redo').disabled = !history.canRedo;
   syncBrushControls();
   saveDraft();
 }
 function remember() {
-  const snapshot = composition.snapshot();
-  if (viewportTouch && !viewportTouch.snapshot) viewportTouch.snapshot = snapshot;
-  history.push(snapshot);
-  if (history.length > 8) history.shift();
+  history.remember();
   draftDirty = true;
   transformControl = null;
   upload = null;
@@ -904,17 +902,15 @@ canvas.onkeydown = (event) => {
   refresh();
   drawingActivity();
 };
-$('undo').onclick = () => {
-  if (busy || pointer !== null) return;
-  const previous = history.pop();
-  if (previous) {
-    composition.restore(previous);
-    draftDirty = true;
-  }
+function restoreHistory(direction) {
+  if (busy || pointer !== null || viewportTouch || !history[direction]()) return;
+  draftDirty = true;
   transformControl = null;
   upload = null;
   refresh();
-};
+}
+$('undo').onclick = () => restoreHistory('undo');
+$('redo').onclick = () => restoreHistory('redo');
 function png() {
   return new Promise((resolve, reject) =>
     canvas.toBlob(

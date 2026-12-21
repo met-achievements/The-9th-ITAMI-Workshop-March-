@@ -116,7 +116,7 @@ html[data-local-phone][data-phase='studio'] .drawing-stage .paper {
 #pan-guide { margin-left: 3px; font-size: .74rem; color: var(--muted); }
 html[data-local-phone][data-phase='studio'] .studio-tool-rail {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 3px;
   padding: 2px;
   margin: 0;
