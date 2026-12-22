@@ -5,17 +5,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f0f0ff">
   <title>クリスマス工房｜第9回マルシェ</title>
-  <link rel="stylesheet" href="game.css?v=4">
+  <script>
+    if (new URLSearchParams(location.search).has("personal")) document.documentElement.dataset.personal = "";
+  </script>
+  <link rel="stylesheet" href="game.css?v=5">
   <link rel="stylesheet" href="../ui-theme.css?v=2">
   <link rel="icon" type="image/png" href="../branding/christmas-workshop-mark-v1.png">
   <script src="vendor/matter.min.js" defer></script>
   <script src="decorations.js?v=4" defer></script>
-  <script src="tutorial.js?v=4" defer></script>
-  <script type="module" src="game.js?v=9"></script>
+  <script src="tutorial.js?v=6" defer></script>
+  <script src="game-guide.js?v=1" defer></script>
+  <script type="module" src="game.js?v=12"></script>
+  <link rel="stylesheet" href="game-guide.css?v=1">
 </head>
 <body>
   <header class="site-header">
     <div class="header-inner">
+      <button id="back-to-welcome" type="button">もどる</button>
       <span class="brand"><img class="game-brand-logo" src="../branding/christmas-workshop-logo-v2.png" width="216" height="72" alt="クリスマス工房"></span>
       <div class="header-actions">
         <div id="marche-clock" class="session-clock" role="timer" aria-labelledby="clock-label">
@@ -23,6 +29,12 @@
           <strong id="time-remaining">1:00</strong>
         </div>
         <button id="marche-open-settings" class="button header-button" type="button" aria-haspopup="dialog">設定</button>
+        <a id="back-to-ar" class="button header-button" aria-label="カメラに戻る" hidden>
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+            <path d="M14 4H9L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-4Z"/><circle cx="12" cy="13" r="4"/>
+          </svg>
+          <span>カメラに戻る</span>
+        </a>
       </div>
     </div>
   </header>
@@ -33,11 +45,13 @@
         <div class="welcome-copy">
           <p class="marche-event">第9回マルシェ · ひとり<span id="marche-turn-duration">1分</span></p>
           <h1 id="welcome-title">ツリーを作ろう！</h1>
-          <p>タップでかざりを落として、同じかざりをくっつけよう。</p>
+          <p id="play-hint">タップでかざりを落として、同じかざりをくっつけよう。</p>
         </div>
-        <button id="begin-game" class="button primary" type="button">ゲームを始める</button>
+        <button id="open-rules" class="button primary" type="button">ゲームを始める</button>
+        <button id="reload-drawing" class="button secondary" type="button" hidden>もう一度読み込む</button>
       </div>
     </section>
+    <section id="rules-screen" class="setup-screen" aria-label="あそびかた" hidden></section>
     <section id="game-screen" class="game-panel" aria-label="クリスマス工房のゲーム盤" hidden>
       <div class="game-hud">
         <div class="growth-guide" aria-labelledby="pieces-title">

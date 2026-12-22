@@ -60,7 +60,6 @@ let phoneOrigin;
 const studioPage = await readFile(path.join(site, 'index.html'), 'utf8');
 const { ordinaryStudio, studio, monitor } = workshopPages(studioPage, await readFile(path.join(local, 'monitor.html'), 'utf8'));
 const game = (await readFile(path.join(site, 'christmas-game/index.html'), 'utf8'))
-  .replace('立体化が終わるまでは再挑戦できます。', '何回でも再挑戦できます。')
   .replace('</head>', '  <link rel="stylesheet" href="/_local/local-game.css">\n</head>');
 
 function respond(response, status, body = '', type = 'text/plain; charset=utf-8') {

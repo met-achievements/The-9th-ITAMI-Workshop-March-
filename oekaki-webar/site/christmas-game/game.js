@@ -65,11 +65,12 @@ const workDialog = byId("work-dialog");
 const workCanvas = byId("work-preview");
 const format = new Intl.NumberFormat("ja-JP");
 const gameQuery = new URLSearchParams(window.location.search);
+const personal = Boolean(marcheClock && gameQuery.has("personal"));
 const inWaitingViewer = !marcheClock && window.parent !== window && gameQuery.get("embedded") === "1";
 const localDrawing = inWaitingViewer && gameQuery.get("local") === "1";
-const cardParam = inWaitingViewer && gameQuery.get("id");
+const cardParam = personal ? gameQuery.get("personal") : inWaitingViewer && gameQuery.get("id");
 const drawingCard = /^(?:0[1-9]|[1-9]\d|100)$/.test(cardParam) ? cardParam : null;
-const eventCard = gameQuery.get("practice") === "1" ? null : drawingCard;
+const eventCard = inWaitingViewer && gameQuery.get("practice") !== "1" ? drawingCard : null;
 let drawingUrl = "";
 
 let scores = marcheClock || eventCard ? [] : readScores();
@@ -78,6 +79,7 @@ let pendingRoundId = "";
 let lastRoundEnd = "";
 let name = "";
 let mode = "intro";
+const gameGuide = createGameGuide();
 let generationCompletesAt = 0;
 let roundStartsAt = 0;
 let marcheRoundDuration = DEFAULT_MARCHE_ROUND_DURATION;
@@ -371,11 +373,8 @@ function startRound(now = performance.now()) {
   roundStartCue.hidden = false;
   clearScoreFeedback();
   updateScore();
-  if (marcheClock) {
-    updateMarcheClock(marcheRoundDuration);
-  } else {
-    renderPlayRanking();
-  }
+  if (!marcheClock) renderPlayRanking();
+  else if (!personal) updateMarcheClock(marcheRoundDuration);
   updateNextPiece();
   drawBoard();
   board.focus({ preventScroll: true });
@@ -465,7 +464,7 @@ function updateSessionTime(now) {
     roundStartCue.hidden = true;
   }
 
-  if (marcheClock && mode === "playing") {
+  if (marcheClock && !personal && mode === "playing") {
     const millisecondsLeft = roundStartsAt + marcheRoundDuration - now;
     updateMarcheClock(millisecondsLeft, true);
     if (millisecondsLeft <= 0) endRound("time");
@@ -540,11 +539,53 @@ async function useGameDrawing(drawing) {
     Matter.Composite.add(engine.world, updated);
     return updated;
   });
-  byId("welcome-hint").textContent = "最初に落とすピースは、きみの絵を型抜きした形だよ。";
+  if (!personal) byId("welcome-hint").textContent = "最初に落とすピースは、きみの絵を型抜きした形だよ。";
   drawTutorial();
+  gameGuide.refresh();
   buildPieceGuide();
   updateNextPiece();
   drawBoard();
+  return true;
+}
+
+async function preparePersonalGame() {
+  const start = byId("open-rules");
+  const hint = byId("play-hint");
+  const back = byId("back-to-ar");
+  document.title = "クリスマス工房｜自分の絵で遊ぶ";
+  document.querySelector(".marche-event").textContent =
+    drawingCard ? `作品カード ${drawingCard} 番　·　時間制限なし` : "作品カード";
+  byId("round-title").textContent = "今回のスコア";
+  byId("retry").textContent = "もう一度遊ぶ";
+  start.disabled = true;
+  hint.setAttribute("role", "status");
+  hint.textContent = "きみのえを よみこんでいるよ…";
+  document.documentElement.dataset.loaded = "";
+  if (!drawingCard) {
+    hint.textContent = "作品カードのQRから開いてね。";
+    start.hidden = true;
+    return;
+  }
+  const camera = new URL("../v/ar.html", location.href);
+  camera.searchParams.set("id", drawingCard);
+  if (gameQuery.get("paired") === "1") camera.searchParams.set("paired", "1");
+  back.href = camera.href;
+  back.hidden = false;
+  try {
+    const { workCatalog } = await import("../work-catalog.js");
+    const work = (await workCatalog())[drawingCard];
+    if (work?.preview && await useGameDrawing({ card: drawingCard, source: work.source })) {
+      hint.innerHTML = "きみの<ruby>絵<rt>え</rt></ruby>やかざりをタップで<ruby>落<rt>お</rt></ruby>として、<br><ruby>同<rt>おな</rt></ruby>じものをくっつけよう！";
+      start.disabled = false;
+      return;
+    }
+    hint.textContent = work?.preview ? "絵を読み込めませんでした。" : "このカードの絵はまだ届いていないよ。";
+  } catch {
+    hint.textContent = "絵を読み込めませんでした。通信を確認してね。";
+  }
+  start.hidden = true;
+  byId("reload-drawing").hidden = false;
+  byId("reload-drawing").addEventListener("click", () => location.reload());
 }
 
 function drop() {
@@ -799,22 +840,30 @@ byId("start-form")?.addEventListener("submit", (event) => {
   }
   showNicknameError("");
   name = candidate;
-  mode = "rules";
-  byId("welcome-screen").hidden = true;
-  byId("rules-screen").hidden = false;
-  byId("rules-title").focus();
+  openRules();
 });
 
-byId("back-to-welcome")?.addEventListener("click", () => {
+function openRules() {
+  if (generationFinished()) return;
+  mode = "rules";
+  const timed = marcheClock && !personal;
+  const kind = personal ? "personal" : timed ? "marche" : localDrawing ? "local"
+    : inWaitingViewer ? "waiting" : "practice";
+  gameGuide.open({ kind, card: drawingCard, seconds: timed ? marcheRoundDuration / 1000 : null });
+}
+
+byId("open-rules")?.addEventListener("click", openRules);
+
+byId("back-to-welcome").addEventListener("click", () => {
   mode = "intro";
-  byId("rules-screen").hidden = true;
+  gameGuide.close();
   byId("welcome-screen").hidden = false;
-  nameField.focus();
+  (nameField || byId("open-rules")).focus();
 });
 
 byId("begin-game").addEventListener("click", () => {
-  if (mode !== (marcheClock ? "intro" : "rules") || generationFinished()) return;
-  byId(marcheClock ? "welcome-screen" : "rules-screen").hidden = true;
+  if (mode !== "rules" || generationFinished()) return;
+  gameGuide.close();
   byId("game-screen").hidden = false;
   const now = performance.now();
   if (!marcheClock) {
@@ -831,7 +880,7 @@ byId("retry").addEventListener("click", () => {
   if (!generationFinished() && mode === "between") startRound(now);
 });
 
-if (marcheSettings) {
+if (marcheSettings && !personal) {
   const secondsField = byId("marche-duration-seconds");
   byId("marche-open-settings").addEventListener("click", () => {
     secondsField.value = String(marcheRoundDuration / 1000);
@@ -998,6 +1047,7 @@ buildPieceGuide();
 roundStartCue.style.setProperty("--round-start-duration", `${ROUND_START_DURATION}ms`);
 drawBoardArt();
 drawBoard();
+if (personal) preparePersonalGame();
 if (inWaitingViewer) {
   generationProgress.removeAttribute("value");
   byId("open-work").textContent = "立体化した作品を見る";
@@ -1019,10 +1069,9 @@ if (inWaitingViewer) {
     if (event.data?.type === "oekaki-wait-game:closed") {
       if (mode === "playing") endRound("return");
       if (mode === "starting") {
-        mode = "rules";
         roundStartCue.hidden = true;
         byId("game-screen").hidden = true;
-        byId("rules-screen").hidden = false;
+        openRules();
       }
     }
     if (event.data?.type === "oekaki-wait-game:ranking") {

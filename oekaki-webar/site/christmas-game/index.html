@@ -8,15 +8,18 @@
   <link rel="stylesheet" href="game.css?v=3">
   <script src="vendor/matter.min.js" defer></script>
   <script src="decorations.js?v=4" defer></script>
-  <script src="tutorial.js?v=4" defer></script>
+  <script src="tutorial.js?v=6" defer></script>
+  <script src="game-guide.js?v=1" defer></script>
   <script src="nickname.js" defer></script>
-  <script type="module" src="game.js?v=8"></script>
+  <script type="module" src="game.js?v=12"></script>
   <link rel="stylesheet" href="../ui-theme.css?v=2" />
   <link rel="icon" type="image/png" href="../branding/christmas-workshop-mark-v1.png">
+  <link rel="stylesheet" href="game-guide.css?v=1">
 </head>
 <body>
   <header class="site-header">
     <div class="header-inner">
+      <button id="back-to-welcome" type="button">もどる</button>
       <span class="brand"><img class="game-brand-logo" src="../branding/christmas-workshop-logo-v2.png" width="216" height="72" alt="クリスマス工房"></span>
       <div class="header-actions">
         <button id="open-leaderboard" class="button header-button" type="button">全ランキング</button>
@@ -39,32 +42,7 @@
         </div>
       </form>
     </section>
-    <section id="rules-screen" class="setup-screen" aria-labelledby="rules-title" hidden>
-      <div class="setup-card rules-card">
-        <h2 id="rules-title" tabindex="-1">遊び方</h2>
-        <ol class="rules">
-          <li class="rule-compact">
-            <div class="rule-copy"><h3>狙って落とす</h3><p>落としたい場所をタップ。左右に動かして、指を離しても落とせます。</p></div>
-            <canvas id="rule-drop" width="240" height="124" aria-hidden="true"></canvas>
-          </li>
-          <li class="rule-feature">
-            <div class="rule-copy"><h3>同じ飾りをくっつける</h3><p>ひと回り大きくなって、得点が入ります。</p></div>
-            <div class="rule-graphics">
-              <canvas id="rule-merge" width="500" height="82" role="img" aria-label="星のチャーム二つで丸いオーナメント一つになります。"></canvas>
-              <canvas id="rule-growth" width="560" height="80" role="img" aria-label="小さい順に星のチャーム、丸いオーナメント、スノードーム、プレゼント箱、雪だるま、サンタのそり、クリスマスツリー。"></canvas>
-            </div>
-          </li>
-          <li class="rule-compact">
-            <div class="rule-copy"><h3>箱からあふれたら終了</h3><p>制限時間はありません。3分たつと雪だるまとそりも落ちてきます。立体化が終わるまでは再挑戦できます。</p></div>
-            <canvas id="rule-overflow" width="240" height="124" aria-hidden="true"></canvas>
-          </li>
-        </ol>
-        <div class="setup-actions">
-          <button id="back-to-welcome" class="button secondary" type="button">戻る</button>
-          <button id="begin-game" class="button primary" type="button">ゲームを始める</button>
-        </div>
-      </div>
-    </section>
+    <section id="rules-screen" class="setup-screen" aria-label="あそびかた" hidden></section>
     <section id="game-screen" class="game-panel" aria-label="クリスマス工房のゲーム盤" hidden>
       <div class="game-hud">
         <div class="growth-guide" aria-labelledby="pieces-title">

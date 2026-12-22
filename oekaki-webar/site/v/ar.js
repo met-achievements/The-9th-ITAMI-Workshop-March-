@@ -1,14 +1,34 @@
 import { cardNumber, slot, workCatalog } from './slot.js?v=2';
 import { charmScene } from './charm-scene.js?v=3';
 import { endPhoneReception, readRankingRelay } from '../receipt.js?v=6';
+import { publishedWorkLink } from '../work-catalog.js';
 
 const status = document.getElementById('status');
 const video = document.getElementById('camera');
 const overlay = document.getElementById('charms');
 const endButton = document.getElementById('end-camera');
+const settings = document.getElementById('camera-settings');
+const openSettings = document.getElementById('open-settings');
+const game = document.getElementById('personal-game');
 const pairing = new URLSearchParams(location.search).get('paired') === '1' ? readRankingRelay(slot) : null;
+if (slot) {
+  const url = new URL('../christmas-game/marche.html', location.href);
+  url.searchParams.set('personal', slot);
+  if (pairing?.secret) url.searchParams.set('paired', '1');
+  game.href = url.href;
+} else game.hidden = true;
+
+openSettings.addEventListener('click', () => settings.showModal());
+settings.addEventListener('click', (event) => {
+  if (event.target !== settings) return;
+  const rect = settings.getBoundingClientRect();
+  if (event.clientX < rect.left || event.clientX > rect.right ||
+      event.clientY < rect.top || event.clientY > rect.bottom) settings.close();
+});
+document.getElementById('met-instagram').addEventListener('click', () => settings.close());
 const viewerPaths = new Set([
   new URL('./', location.href).href,
+  new URL('./', publishedWorkLink(slot)).href, // Printed cards also work in local previews.
   'https://bpm82.github.io/oekaki-webar/v/', // URL on existing printed cards
 ]);
 const guide = '見たいカードのQRをカメラに映してね。何枚か一緒に映しても見られるよ。';
@@ -68,6 +88,8 @@ function fail(message) {
 }
 
 endButton.addEventListener('click', async () => {
+  settings.close();
+  openSettings.disabled = true;
   endButton.disabled = true;
   stop();
   overlay.hidden = true;
@@ -77,10 +99,11 @@ endButton.addEventListener('click', async () => {
       await endPhoneReception(pairing);
     }
     tell(pairing?.secret ? 'カメラとPCとの接続を終了しました。' : 'カメラを終了しました。');
-    endButton.hidden = true;
+    openSettings.hidden = true;
     status.focus();
   } catch {
-    tell('カメラを終了しました。PCとの接続を終了するには、もう一度「おわる」を押してください。');
+    tell('カメラを終了しました。PCとの接続を終了するには、設定からもう一度「カメラを終了」を押してください。');
+    openSettings.disabled = false;
     endButton.disabled = false;
   }
 });
