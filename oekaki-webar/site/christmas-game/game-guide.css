@@ -1,0 +1,199 @@
+/* Only the rules step uses the illustrated winter layout. */
+#back-to-ar svg { display: none; }
+html[data-guide] body {
+  background:
+    radial-gradient(circle at 17px 24px, #ffffffb8 2px, transparent 3px) 0 0 / 117px 93px,
+    radial-gradient(circle at 61px 43px, #fff 1px, transparent 2px) 0 0 / 83px 117px,
+    linear-gradient(160deg, #d7eaff, #eef0ff 62%, #d8e7ff);
+}
+[data-guide] .site-header { background: transparent; border: none; }
+[data-guide] .site-header::before {
+  content: "";
+  position: absolute;
+  width: 64px;
+  height: 64px;
+  left: max(0px, 50% - 203px);
+  background: url("guide-sprig.svg") top left / contain no-repeat;
+  pointer-events: none;
+}
+[data-guide] .header-inner {
+  position: relative;
+  width: min(100% - 24px, 390px);
+  min-height: clamp(58px, 12dvh, 105px);
+  justify-content: center;
+}
+[data-guide][data-surface] .game-brand-logo { width: min(56vw, 223px, 29dvh); height: auto; }
+[data-guide] .header-actions { position: absolute; right: 0; }
+[data-guide] #back-to-ar { justify-content: center; width: 44px; padding: 0; }
+[data-guide] #back-to-ar span { display: none; }
+[data-guide] #back-to-ar svg { display: block; }
+[data-guide] main { width: 100%; }
+[data-guide] #rules-screen {
+  padding: 20px 10px max(9px, env(safe-area-inset-bottom));
+  align-items: start;
+}
+
+#back-to-welcome, [data-guide]:not([data-personal]) .header-actions { display: none; }
+[data-guide]:not([data-personal]) .game-brand-logo { max-width: calc(100vw - 164px); }
+[data-guide]:not([data-personal]) #back-to-welcome {
+  display: block;
+  position: absolute;
+  right: 0;
+  min-height: 44px;
+  padding: 0 9px;
+  border-radius: 24px;
+  color: #172e74;
+  background: white;
+  border: 1px solid #c5cbee;
+  font-size: 13px;
+  font-weight: bold;
+}
+.guide {
+  width: min(100%, 348px);
+  text-align: center;
+  color: #172e74;
+  font: 800 16px/1.3 "M PLUS Rounded 1c", "Yu Gothic", sans-serif;
+}
+.guide-card {
+  position: relative;
+  padding: 0 15px 10px;
+  touch-action: pan-y pinch-zoom;
+  border-radius: 12px 12px 24px 24px;
+  background: #fffefa;
+  box-shadow: 0 5px #cad4ef, 0 8px 22px #23407513;
+}
+.guide-card::before, .guide-card::after {
+  content: "";
+  position: absolute;
+  top: 13px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #d3def6;
+  box-shadow: inset 0 2px #bdcbed;
+}
+.guide-card::before { left: 16px; }
+.guide-card::after { right: 16px; }
+.guide-ribbon {
+  position: absolute;
+  top: -13px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-2.5deg);
+  width: 154px;
+  line-height: 36px;
+  color: white;
+  background: #c6354d;
+  font-size: 15px;
+  letter-spacing: .06em;
+  clip-path: polygon(0 0,100% 0,96% 50%,100% 100%,0 100%,4% 50%);
+}
+#guide-page { margin-left: 8px; color: #fff6bf; font-size: 14px; }
+.guide-slides section { padding-top: 29px; }
+.guide-slides h1 {
+  font-size: clamp(21px, 6.7vw, 26px);
+  letter-spacing: .01em;
+  align-content: end;
+  min-height: clamp(44px, 7.5dvh, 63px);
+  margin-bottom: 12px;
+}
+.guide rt { font-size: 11px; line-height: 1.05; letter-spacing: normal; }
+.guide h1 rt { font-size: 13px; }
+.guide-art {
+  width: min(100%, 314px, max(246px, 43dvh));
+  margin: auto;
+  border-radius: 16px;
+  position: relative;
+  background: #fff0cd;
+}
+.guide-slides section:nth-child(2) .guide-art { background: #e1f4f0; }
+.guide-slides section:nth-child(3) .guide-art { background: #e6eeff; }
+.guide-art canvas { display: block; width: 100%; height: auto; }
+.guide-art span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: clamp(12px, 3.6vw, 14px);
+  line-height: 1;
+}
+.guide-art rt, .guide-note rt { font-size: 10px; }
+.guide-art .stars { left: 25%; bottom: 32.5%; }
+.guide-art .drawing { left: 75%; bottom: 32.5%; color: #b42a48; }
+.guide-art .move { left: 38%; bottom: 83%; color: #136b55; }
+.guide-art .overflow { left: 76%; bottom: 81%; color: #ba2442; }
+.guide-slides p {
+  margin: 10px -9px;
+  min-height: clamp(77px, 14dvh, 111px);
+  font-size: clamp(13px, 4.15vw, 16px);
+  line-height: 2.55;
+  align-content: center;
+}
+.guide em { font-style: normal; color: #c92e49; }
+.guide nav, .guide-dots { display: flex; align-items: center; }
+.guide nav {
+  justify-content: space-between;
+  padding: 9px 2px 0;
+  border-top: 2px dashed #d2d9f3;
+}
+.guide nav button {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: none;
+  width: 44px;
+  height: 44px;
+  background: #eef2ff;
+  color: #254fdc;
+}
+.guide nav button:disabled { opacity: .27; }
+.guide nav button::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border: solid currentColor;
+  border-width: 3px 3px 0 0;
+  transform: translateX(-2px) rotate(45deg);
+}
+#guide-prev::before { transform: translateX(2px) rotate(-135deg); }
+.guide-dots { gap: 12px; }
+.guide-dots i { width: 8px; height: 8px; background: #c6d1ed; border-radius: 50%; }
+.guide-dots .selected {
+  width: 21px;
+  height: 21px;
+  background: #ffb825;
+  clip-path: polygon(50% 0%,64% 33%,100% 38%,73% 63%,80% 100%,50% 81%,20% 100%,27% 63%,0% 38%,36% 33%);
+}
+.guide #begin-game {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 90%;
+  gap: 14px;
+  margin-top: 23px;
+  min-height: 57px;
+  font: inherit;
+  font-size: 20px;
+  color: white;
+  background: #254fdc;
+  border: none;
+  border-radius: 40px;
+  box-shadow: 0 5px #143391, 0 9px 13px #1e459427;
+}
+.guide #begin-game::before {
+  content: "";
+  background: #ffde73;
+  width: 15px;
+  height: 18px;
+  clip-path: polygon(0 0,100% 50%,0 100%);
+}
+.guide-note { margin-top: 27px; font-size: 14px; letter-spacing: .03em; color: #465d96; }
+@media (max-height: 700px) {
+  [data-guide] .header-inner { min-height: 54px; }
+  [data-guide][data-surface] .game-brand-logo { width: 150px; }
+  .guide-slides h1 { font-size: 21px; min-height: 40px; margin-bottom: 6px; }
+  .guide-slides p { margin-block: 4px; min-height: 70px; line-height: 2.2; }
+  .guide-card { padding-bottom: 5px; }
+  .guide nav { padding-top: 4px; }
+  .guide #begin-game { margin-top: 15px; min-height: 45px; }
+  .guide-note { margin-top: 21px; font-size: 13px; }
+  [data-guide] .site-header::before { width: 47px; height: 47px; }
+}

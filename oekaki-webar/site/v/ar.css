@@ -28,20 +28,65 @@ body {
   right: 12px;
   pointer-events: none;
 }
-#end-camera {
+#open-settings {
   position: fixed;
   z-index: 21;
   top: max(10px, env(safe-area-inset-top));
   right: max(12px, env(safe-area-inset-right));
-  min-height: 44px;
-  padding: 6px 14px;
+  width: 46px;
+  height: 46px;
+  padding: 0;
   border: 1px solid #bac8df;
-  border-radius: 9px;
+  border-radius: 50%;
   background: #fff;
   color: #142f77;
-  font: inherit;
-  font-weight: 700;
+  box-shadow: 0 2px 8px #12235124;
 }
+button { cursor: pointer; }
+svg {
+  display: block;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+button > svg { margin: auto; }
+#camera-settings {
+  position: fixed;
+  inset: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) auto auto;
+  margin: 0;
+  box-sizing: border-box;
+  width: min(320px, 100% - 24px);
+  padding: 6px 16px 10px;
+  border-radius: 20px;
+  box-shadow: 0 12px 40px #091a4640;
+}
+#camera-settings::backdrop { background: #0e19364d; backdrop-filter: none; }
+#camera-settings header { display: flex; justify-content: space-between; align-items: center; }
+#settings-title { margin: 0 4px; font-size: 1.1rem; }
+#camera-settings button { background: none; border: 0; color: inherit; font: inherit; }
+#camera-settings header button { width: 44px; margin-right: -8px; }
+#camera-settings .menu-item {
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 10px 4px;
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+#camera-settings .menu-item[hidden] { display: none; }
+.menu-item > svg { color: var(--accent); flex: none; margin: 0; }
+.menu-item .external { width: 18px; margin-left: auto; }
+#camera-settings .menu-item:hover { background: var(--ground); }
+#camera-settings .menu-item:focus-visible { outline: 2px solid var(--accent); }
 .overlay p {
   width: fit-content;
   max-width: 30rem;
