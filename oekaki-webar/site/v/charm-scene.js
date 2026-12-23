@@ -31,7 +31,7 @@ function squarePose(THREE, corners, width, height, focalLength) {
   return { position, rotation: new THREE.Quaternion().setFromRotationMatrix(basis) };
 }
 
-function prepareModel(THREE, mesh) {
+function prepareModel(THREE, mesh, widthInQRs) {
   const model = new THREE.Group();
   model.add(mesh);
   // The illustrated front is -Z in TripoSR. Here +Z faces the reader.
@@ -39,8 +39,7 @@ function prepareModel(THREE, mesh) {
   const bounds = new THREE.Box3().setFromObject(model);
   const size = bounds.getSize(new THREE.Vector3());
   const center = bounds.getCenter(new THREE.Vector3());
-  // The printed black frame is 82 modules across, with a 33-module QR inside.
-  const scale = (1.25 * 82 / 33) / Math.max(size.x, size.y, size.z, 0.001);
+  const scale = widthInQRs / Math.max(size.x, size.y, size.z, 0.001);
   model.scale.setScalar(scale);
   model.position.set(-center.x * scale, -center.y * scale, -bounds.min.z * scale);
   mesh.traverse((part) => {
@@ -70,7 +69,7 @@ function disposeModel(model) {
   for (const resource of resources) resource.dispose();
 }
 
-export function charmScene(THREE, canvas) {
+export function charmScene(THREE, canvas, widthInQRs = 1.25 * 82 / 33) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputEncoding = THREE.sRGBEncoding;
@@ -100,7 +99,7 @@ export function charmScene(THREE, canvas) {
         disposeModel(mesh);
         return;
       }
-      work.model = prepareModel(THREE, mesh);
+      work.model = prepareModel(THREE, mesh, widthInQRs);
       for (const anchor of work.anchors) anchor.add(work.model.clone());
       work.state = 'ready';
     }, undefined, () => {

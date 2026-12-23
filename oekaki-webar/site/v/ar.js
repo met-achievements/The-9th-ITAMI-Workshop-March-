@@ -1,5 +1,5 @@
 import { cardNumber, slot, workCatalog } from './slot.js?v=2';
-import { charmScene } from './charm-scene.js?v=3';
+import { charmScene } from './charm-scene.js?v=4';
 import { endPhoneReception, readRankingRelay } from '../receipt.js?v=6';
 import { publishedWorkLink } from '../work-catalog.js';
 
@@ -10,13 +10,14 @@ const endButton = document.getElementById('end-camera');
 const settings = document.getElementById('camera-settings');
 const openSettings = document.getElementById('open-settings');
 const game = document.getElementById('personal-game');
-const pairing = new URLSearchParams(location.search).get('paired') === '1' ? readRankingRelay(slot) : null;
-if (slot) {
+const flyer = document.body.hasAttribute('data-flyer');
+const pairing = !flyer && new URLSearchParams(location.search).get('paired') === '1' ? readRankingRelay(slot) : null;
+if (game && slot) {
   const url = new URL('../christmas-game/marche.html', location.href);
   url.searchParams.set('personal', slot);
   if (pairing?.secret) url.searchParams.set('paired', '1');
   game.href = url.href;
-} else game.hidden = true;
+} else if (game) game.hidden = true;
 
 openSettings.addEventListener('click', () => settings.showModal());
 settings.addEventListener('click', (event) => {
@@ -31,7 +32,8 @@ const viewerPaths = new Set([
   new URL('./', publishedWorkLink(slot)).href, // Printed cards also work in local previews.
   'https://bpm82.github.io/oekaki-webar/v/', // URL on existing printed cards
 ]);
-const guide = '見たいカードのQRをカメラに映してね。何枚か一緒に映しても見られるよ。';
+const flyerURL = new URL('../assets/flyer/', publishedWorkLink(slot)).href;
+const guide = flyer ? 'チラシのQR全体を映してね。' : '見たいカードのQRをカメラに映してね。何枚か一緒に映しても見られるよ。';
 let catalog, scene, worker, stream;
 let scanTimer, catalogTimer;
 let started = false, closed = false;
@@ -43,6 +45,7 @@ function tell(text) {
 function printedNumber(text) {
   try {
     const url = new URL(text);
+    if (flyer) return url.href === flyerURL ? 'flyer' : null;
     if (viewerPaths.has(url.origin + url.pathname)) return cardNumber(url.searchParams);
   } catch { /* Other QR codes can contain plain text. */ }
   return null;
@@ -56,6 +59,11 @@ function waiting(id) {
 }
 
 function showStatus(cards, result) {
+  if (flyer) {
+    if (result.ready.length) return tell('星が出たよ！ 少し離れて見てみよう。');
+    if (result.error.length) return tell('星を読み込めませんでした。自動で再試行します。');
+    return tell(result.loading.length ? '読み込んでいます…' : guide);
+  }
   const messages = [];
   if (result.ready.length === 1) messages.push(result.ready[0] + '番の作品を表示中。');
   if (result.ready.length > 1) messages.push(result.ready.length + '枚のカードに作品を表示中。');
@@ -108,12 +116,30 @@ endButton.addEventListener('click', async () => {
   }
 });
 
+function loadRenderer() {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.onload = resolve;
+    script.onerror = reject;
+    script.src = '../vendor/aframe.js';
+    document.head.append(script);
+  });
+}
+
 async function startCamera() {
   if (!navigator.mediaDevices?.getUserMedia) {
     fail('カメラを使えるブラウザで、このカードのURLを開いてください。');
     return;
   }
   tell('カメラを準備しています… 利用を聞かれたら「許可」を選んでね。');
+  const renderer = flyer ? loadRenderer().catch(() => fail('ARを読み込めませんでした。ページを開き直してください。')) : null;
+  const scanError = () => fail('QRの読み取りを開始できませんでした。通信を確認してページを開き直してください。');
+  function startReader() {
+    worker = new Worker('./qr-worker.js');
+    worker.onerror = scanError;
+    worker.onmessageerror = scanError;
+  }
+  if (flyer) startReader();
   try {
     stream = await navigator.mediaDevices.getUserMedia({
       audio: false,
@@ -133,21 +159,12 @@ async function startCamera() {
   const cameraError = () => fail('カメラが停止しました。ページを開き直してください。');
   stream.getVideoTracks()[0].addEventListener('ended', cameraError);
   video.addEventListener('error', cameraError);
-  await new Promise((resolve, reject) => {
-    const script = document.createElement('script');
-    script.onload = resolve;
-    script.onerror = reject;
-    script.src = '../vendor/aframe.js';
-    document.head.append(script);
-  });
+  await (renderer || loadRenderer());
   if (closed) return;
-  scene = charmScene(window.AFRAME.THREE, overlay);
+  scene = charmScene(window.AFRAME.THREE, overlay, flyer ? 2 : undefined);
   const frame = document.createElement('canvas');
   const context = frame.getContext('2d', { willReadFrequently: true });
-  worker = new Worker('./qr-worker.js');
-  const scanError = () => fail('QRの読み取りを開始できませんでした。通信を確認してページを開き直してください。');
-  worker.onerror = scanError;
-  worker.onmessageerror = scanError;
+  if (!worker) startReader();
   let lastScan = 0, lastVideoTime = -1;
   function scan() {
     if (closed) return;
@@ -210,5 +227,9 @@ async function refreshCatalog() {
 
 window.addEventListener('pagehide', stop, { once: true });
 window.addEventListener('pageshow', (event) => { if (event.persisted) location.reload(); });
-if (slot) refreshCatalog();
+if (flyer) {
+  // The flyer has a fixed model and does not rely on numbered submissions.
+  catalog = { flyer: { state: 'ready' } };
+  startCamera().catch(() => fail('ARを読み込めませんでした。通信を確認してページを開き直してください。'));
+} else if (slot) refreshCatalog();
 else tell('番号付きのカードのQRから開いてください。');
